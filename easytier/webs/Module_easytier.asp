@@ -68,8 +68,13 @@
         .et_heading {
             display: flex;
             align-items: center;
-            justify-content: space-between;
             gap: 12px
+        }
+
+        #return_btn {
+            cursor: pointer;
+            margin-left: auto;
+            flex: none
         }
 
         .et_hint {
@@ -257,7 +262,9 @@
             <div id="tabMenu" class="submenuBlock"></div>
             <main id="et_content">
                 <div class="et_heading">
-                    <h1>EasyTier 异地组网</h1><span id="et_state" role="status">正在读取</span>
+                    <h1>EasyTier 异地组网</h1><span id="et_state" role="status">正在读取</span><img id="return_btn"
+                        alt="返回软件中心" title="返回软件中心" src="/images/backprev.png" onclick="reload_Soft_Center();"
+                        onmouseover="this.src='/images/backprevclick.png'" onmouseout="this.src='/images/backprev.png'">
                 </div>
                 <p class="et_hint">RT-AX86U · Koolshare HND · <span id="et_version">插件 1.0.0 / 核心 2.6.4</span></p>
                 <p>同一虚拟网络使用相同的网络名与密码。连接节点可填写自建入口或受信任的共享节点；无需中心控制器。</p>

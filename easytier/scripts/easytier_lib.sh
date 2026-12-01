@@ -231,41 +231,63 @@ is_running() {
 	tr '\000' '\n' <"/proc/$pid/cmdline" | grep -Fx "$ET_CORE" >/dev/null || return 1
 	tr '\000' '\n' <"/proc/$pid/cmdline" | grep -Fx "$ET_CONF/config.toml" >/dev/null
 }
+# iptables 统一入口：探测 -w（等待 xtables 锁）支持并在失败时记录命令与错误，便于页面日志定位。
+ipt() {
+	if [ "${IPT_INIT:-0}" = 0 ]; then
+		IPT_INIT=1
+		if iptables -w -S INPUT >/dev/null 2>&1; then IPT_W=-w; else IPT_W=; fi
+	fi
+	if iptables $IPT_W "$@" 2>"$ET_RUN/ipt.err"; then
+		return 0
+	fi
+	[ "${IPT_QUIET:-0}" = 1 ] ||
+		log "iptables $IPT_W $* 失败：$(head -c 200 "$ET_RUN/ipt.err" 2>/dev/null)"
+	return 1
+}
 fw_clean() {
+	# 清理是幂等的，链或规则不存在属正常，静默跳过。
+	IPT_QUIET=1
 	for spec in 'filter INPUT ETKS_IN' 'filter FORWARD ETKS_FWD' 'nat POSTROUTING ETKS_NAT'; do
 		set -- $spec
-		while iptables -w -t "$1" -D "$2" -j "$3" 2>/dev/null; do :; done
-		iptables -w -t "$1" -F "$3" 2>/dev/null
-		iptables -w -t "$1" -X "$3" 2>/dev/null
+		while ipt -t "$1" -D "$2" -j "$3"; do :; done
+		# 调用方可能启用 set -e；链或规则不存在时返回值非零不得中断调用方。
+		ipt -t "$1" -F "$3" || :
+		ipt -t "$1" -X "$3" || :
 	done
+	IPT_QUIET=0
 	return 0
 }
 fw_apply() {
 	fw_clean
 	is_running || return 0
 	load_values
-	iptables -w -N ETKS_IN || return 1
+	ipt -N ETKS_IN || return 1
 	# 即使开放虚拟网卡访问，也禁止从非回环接口访问无鉴权的 RPC。
-	iptables -w -A ETKS_IN ! -i lo -p tcp --dport 15888 -j DROP || return 1
+	ipt -A ETKS_IN -i lo -p tcp --dport 15888 -j ACCEPT || return 1
+	ipt -A ETKS_IN -p tcp --dport 15888 -j DROP || return 1
 	if [ "$open_port" = 1 ]; then
-		iptables -w -A ETKS_IN -p tcp --dport "$port" -j ACCEPT || return 1
-		iptables -w -A ETKS_IN -p udp --dport "$port" -j ACCEPT || return 1
+		ipt -A ETKS_IN -p tcp --dport "$port" -j ACCEPT || return 1
+		ipt -A ETKS_IN -p udp --dport "$port" -j ACCEPT || return 1
 	fi
-	if [ "$allow_router" = 1 ]; then iptables -w -A ETKS_IN -i etks0 -j ACCEPT || return 1; fi
-	if [ "$allow_router" = 0 ]; then
-		iptables -w -A ETKS_IN -i etks0 -m state --state ESTABLISHED,RELATED -j ACCEPT || return 1
-		iptables -w -A ETKS_IN -i etks0 -j DROP || return 1
+	if [ "$allow_router" = 1 ]; then
+		ipt -A ETKS_IN -i etks0 -j ACCEPT || return 1
+	else
+		# 放行已建立连接的回包；个别固件缺 state 匹配时退化为 conntrack。
+		if ! ipt -A ETKS_IN -i etks0 -m state --state ESTABLISHED,RELATED -j ACCEPT; then
+			ipt -A ETKS_IN -i etks0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT || return 1
+		fi
+		ipt -A ETKS_IN -i etks0 -j DROP || return 1
 	fi
-	iptables -w -I INPUT 1 -j ETKS_IN || return 1
+	ipt -I INPUT 1 -j ETKS_IN || return 1
 	if [ "$lan_access" = 1 ]; then
 		lan_info || return 1
-		iptables -w -N ETKS_FWD &&
-			iptables -w -A ETKS_FWD -i "$lan_if" -o etks0 -s "$lan_cidr" -j ACCEPT &&
-			iptables -w -A ETKS_FWD -i etks0 -o "$lan_if" -d "$lan_cidr" -m state --state ESTABLISHED,RELATED -j ACCEPT &&
-			iptables -w -I FORWARD 1 -j ETKS_FWD &&
-			iptables -w -t nat -N ETKS_NAT &&
-			iptables -w -t nat -A ETKS_NAT -s "$lan_cidr" -o etks0 -j MASQUERADE &&
-			iptables -w -t nat -I POSTROUTING 1 -j ETKS_NAT || return 1
+		ipt -N ETKS_FWD &&
+			ipt -A ETKS_FWD -i "$lan_if" -o etks0 -s "$lan_cidr" -j ACCEPT &&
+			ipt -A ETKS_FWD -i etks0 -o "$lan_if" -d "$lan_cidr" -m state --state ESTABLISHED,RELATED -j ACCEPT &&
+			ipt -I FORWARD 1 -j ETKS_FWD &&
+			ipt -t nat -N ETKS_NAT &&
+			ipt -t nat -A ETKS_NAT -s "$lan_cidr" -o etks0 -j MASQUERADE &&
+			ipt -t nat -I POSTROUTING 1 -j ETKS_NAT || return 1
 	fi
 }
 stop_core() {

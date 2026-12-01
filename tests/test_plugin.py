@@ -137,8 +137,9 @@ class RouterTest(unittest.TestCase):
         self.control("firewall")
         self.control("firewall")
         fw = json.loads((self.path / "firewall.json").read_text())
-        self.assertEqual(fw["filter:INPUT"].count(["-j", "ETKS_IN"]), 1)
-        self.assertEqual(len(fw["filter:ETKS_IN"]), 5)
+        self.assertEqual(fw['filter:INPUT'].count(['-j', 'ETKS_IN']), 1)
+        # 15888 回环放行 + 15888 丢弃 + 端口 TCP/UDP 放行 + 已建连接回包 + 默认丢弃。
+        self.assertEqual(len(fw['filter:ETKS_IN']), 6)
         self.assertIn("nat:ETKS_NAT", fw)
         self.assertIn(
             "easytier_watchdog", json.loads((self.path / "cron.json").read_text())
@@ -236,6 +237,23 @@ class RouterTest(unittest.TestCase):
             config, (self.router / "configs/easytier/config.toml").read_bytes()
         )
         self.assertEqual(self.db()["softcenter_module_easytier_install"], "1")
+        self.assertEqual(self.db()["easytier_state"], "running")
+        # 固件不支持 iptables -w 且旧防火墙链已不存在时，旧安装库清理会返回非零；
+        # 覆盖安装不得因此中止，且服务须用新文件重新启动。
+        (self.path / "firewall.json").write_text(
+            json.dumps(
+                {"filter:INPUT": [], "filter:FORWARD": [], "nat:POSTROUTING": []}
+            )
+        )
+        result = subprocess.run(
+            [BUSYBOX, "ash", str(stage / "install.sh")],
+            env=dict(self.env, MOCK_NO_W="1"),
+            capture_output=True,
+            timeout=35,
+        )
+        self.assertEqual(
+            result.returncode, 0, result.stderr.decode() + result.stdout.decode()
+        )
         self.assertEqual(self.db()["easytier_state"], "running")
         # 注入替换失败，确认还原文件、保留配置并恢复旧服务。
         shutil.copy(ROOT / "tests/router_mock.py", self.mock / "mv")
