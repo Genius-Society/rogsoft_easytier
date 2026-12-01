@@ -1,0 +1,14 @@
+{
+  "version": "2.6.4",
+  "tag": "v2.6.4",
+  "target": "aarch64-unknown-linux-musl",
+  "release_url": "https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4",
+  "asset_url": "https://github.com/EasyTier/EasyTier/releases/download/v2.6.4/easytier-linux-aarch64-v2.6.4.zip",
+  "asset_sha256": "f533ec25a7ea714e09f645615012200278058525795cc3bb690ff011aec1a70f",
+  "source_url": "https://codeload.github.com/EasyTier/EasyTier/tar.gz/refs/tags/v2.6.4",
+  "files": {
+    "easytier/bin/easytier-core": "7bd504e87cad52edacb9ea84ece7397d0afb911101de623a3dfc4a4dbd9e6bb6",
+    "easytier/bin/easytier-cli": "11cd0c957e41057a49e2580ce6490d7bef8bde0a04602e5bd80a4b17cb30b984",
+    "vendor/EasyTier-v2.6.4-source.tar.gz": "352c0866da709415a837405a6ce4f51b8dfae27e5d5c1da1fb4d8f7338e46795"
+  }
+}
