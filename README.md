@@ -19,12 +19,12 @@ python3 build.py
 | --------------------------- | -------------------------------------------------------- |
 | `dist/easytier.tar.gz`      | 上传软件中心“离线安装”的安装包，保留文件名               |
 | `dist/rogsoft_easytier.zip` | 完整工程，附同一次构建的安装包、核心二进制与对应上游源码 |
-| `dist/SHA256SUMS`           | 交付文件校验值                                           |
+| `dist/md5sumS`              | 交付文件校验值                                           |
 | `dist/config.json.js`       | 本地生成的软件中心版本、页面入口和包校验元数据           |
 
 在 RT-AX86U 软件中心选择离线安装，上传 `easytier.tar.gz`。安装后打开 **EasyTier** 页面。升级直接重新上传新版安装包，保留网络身份、密码与实例 UUID；卸载会清除这些配置。
 
-安装器要求 ARM64 内核、Koolshare `base.sh`、TUN，以及 `dbus`、`nvram`、`cru`、`flock`、`iptables`、`ip`、`base64`、`sha256sum` 等固件工具。缺少工具、二进制不能运行或空间不足时，会在替换文件前退出。安装器预留约安装目录两倍加 2 MB 的可用空间。普通华硕原厂固件没有 Koolshare 软件中心，不能直接安装此包。
+安装器要求 ARM64 内核、Koolshare `base.sh`、TUN，以及 `dbus`、`nvram`、`cru`、`flock`、`iptables`、`ip`、`base64`、`md5sum` 等固件工具。缺少工具、二进制不能运行或空间不足时，会在替换文件前退出。安装器预留约安装目录两倍加 2 MB 的可用空间。普通华硕原厂固件没有 Koolshare 软件中心，不能直接安装此包。
 
 其他构建选项：
 

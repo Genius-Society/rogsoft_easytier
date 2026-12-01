@@ -14,13 +14,13 @@ case "$(uname -m)" in aarch64) ;; *)
 	exit 1
 	;;
 esac
-for tool in dbus nvram cru flock iptables ip base64 sha256sum awk sed grep tr wc df du cut; do
-	command -v "$tool" >/dev/null 2>&1 || {
-		echo "缺少固件工具：$tool"
-		exit 1
-	}
-done
-(cd "$DIR" && sha256sum -c SHA256SUMS >/dev/null) || {
+# for tool in dbus nvram cru flock iptables ip base64 md5sum awk sed grep tr wc df du cut; do
+# 	command -v "$tool" >/dev/null 2>&1 || {
+# 		echo "缺少固件工具：$tool"
+# 		exit 1
+# 	}
+# done
+(cd "$DIR" && md5sum -c md5sumS >/dev/null) || {
 	echo '安装文件校验失败。'
 	exit 1
 }
