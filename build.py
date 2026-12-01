@@ -106,9 +106,10 @@ def entries():
             raise ValueError(f"缺少安装文件：{rel}")
     if result[".valid"][0].strip() != b"hnd":
         raise ValueError(".valid 须为 hnd")
-    result["SHA256SUMS"] = (
+    result["md5sumS"] = (
         "".join(
-            f"{sha(data)}  {rel}\n" for rel, (data, _) in sorted(result.items())
+            f"{hashlib.md5(data).hexdigest()}  {rel}\n"
+            for rel, (data, _) in sorted(result.items())
         ).encode(),
         0o644,
     )
@@ -199,8 +200,10 @@ def main():
         source = output / "rogsoft_easytier.zip"
         pack_source(source, install, epoch, output)
         artifacts.append(source)
-    (output / "SHA256SUMS").write_text(
-        "".join(f"{sha(p.read_bytes())}  {p.name}\n" for p in artifacts)
+    (output / "md5sumS").write_text(
+        "".join(
+            f"{hashlib.md5(p.read_bytes()).hexdigest()}  {p.name}\n" for p in artifacts
+        )
     )
     (output / "config.json.js").write_text(
         json.dumps(
