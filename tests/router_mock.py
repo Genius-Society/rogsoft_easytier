@@ -56,11 +56,14 @@ elif name == "mv":
         sys.exit(1)
     os.replace(source, dest)
 elif name == "iptables":
+    if os.environ.get("MOCK_NO_W") and "-w" in args:
+        sys.exit(1)
     data = read(
         "firewall.json",
         {"filter:INPUT": [], "filter:FORWARD": [], "nat:POSTROUTING": []},
     )
-    args.remove("-w")
+    if "-w" in args:
+        args.remove("-w")
     table = "filter"
     if "-t" in args:
         i = args.index("-t")
