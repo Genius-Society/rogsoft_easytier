@@ -254,12 +254,13 @@ save_config_to_dbus() {
 	echo_date "保存配置到dbus..."
 
 	if type dbus >/dev/null 2>&1; then
-		dbus set easytier_autostart="$autostart" 2>/dev/null || true
-		dbus set easytier_config_content="$config_content" 2>/dev/null || true
-		# 也保存编码版本以防需要
-		if [ -n "$config_content_encoded" ]; then
-			dbus set easytier_config_content_encoded="$config_content_encoded" 2>/dev/null || true
+		# dbus只存单行Base64，多行原文会破坏软件中心/_api接口返回的JSON
+		if [ -z "$config_content_encoded" ] && [ -n "$config_content" ]; then
+			config_content_encoded=$(echo "$config_content" | base64 -w 0 2>/dev/null || echo "$config_content" | base64 2>/dev/null)
 		fi
+		dbus set easytier_autostart="$autostart" 2>/dev/null || true
+		dbus set easytier_config_content="$config_content_encoded" 2>/dev/null || true
+		dbus set easytier_config_content_encoded="$config_content_encoded" 2>/dev/null || true
 		dbus set easytier_version="1.2.0" 2>/dev/null || true
 
 		echo_date "✅ 配置已保存到dbus"
@@ -353,21 +354,25 @@ get_config() {
 	# 首先尝试从dbus读取
 	autostart_val=""
 	config_content_val=""
+	config_content_encoded_val=""
 	version_val="1.2.0"
 
 	if type dbus >/dev/null 2>&1; then
 		autostart_val=$(dbus get easytier_autostart 2>/dev/null || echo "")
+		config_content_encoded_val=$(dbus get easytier_config_content_encoded 2>/dev/null || echo "")
 		config_content_val=$(dbus get easytier_config_content 2>/dev/null || echo "")
 		version_val=$(dbus get easytier_version 2>/dev/null || echo "1.2.0")
 	fi
 
 	# 如果dbus中没有配置，尝试从文件读取
-	if [ -z "$config_content_val" ] && [ -f "$CONFIG_FILE" ]; then
+	if [ -z "$config_content_val" ] && [ -z "$config_content_encoded_val" ] && [ -f "$CONFIG_FILE" ]; then
 		config_content_val=$(cat "$CONFIG_FILE" 2>/dev/null)
 	fi
 
-	# 如果配置内容包含换行符，需要进行Base64编码以安全传输
-	if [ -n "$config_content_val" ]; then
+	# 统一输出Base64：encoded key优先（已是Base64），否则对原始内容编码
+	if [ -n "$config_content_encoded_val" ]; then
+		config_content_encoded="$config_content_encoded_val"
+	elif [ -n "$config_content_val" ]; then
 		config_content_encoded=$(echo "$config_content_val" | base64 -w 0 2>/dev/null || echo "$config_content_val" | base64 2>/dev/null)
 	fi
 
@@ -517,7 +522,8 @@ fi
 echo_date "最终确定 - Source: $PARAM_SOURCE, Op: $OPERATION, WebSubmit: $WEB_SUBMIT" >>$LOG_FILE
 
 # 处理Web提交请求
-if [ "$WEB_SUBMIT" = "web_submit" ] || ([ "$IS_API_CALL" = "1" ] && ([ -n "$easytier_config_content" ] || [ -n "$easytier_config_content_encoded" ])); then
+# 只有提交类操作才走web_submit流程；status/get_config等查询请求直接走下方case
+if [ "$WEB_SUBMIT" = "web_submit" ] || ([ "$IS_API_CALL" = "1" ] && [ "$OPERATION" = "save_config" -o "$OPERATION" = "save_autostart" -o "$OPERATION" = "start" -o "$OPERATION" = "stop" -o "$OPERATION" = "restart" ]); then
 	# 强制设置为web_submit模式，如果检测到完整配置
 	if [ "$WEB_SUBMIT" != "web_submit" ]; then
 		WEB_SUBMIT="web_submit"
