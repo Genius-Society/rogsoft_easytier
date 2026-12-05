@@ -73,6 +73,7 @@ install_files() {
 		cp -rf $SOURCE_DIR/uninstall.sh /koolshare/scripts/uninstall_easytier.sh
 		chmod +x $INSTALL_DIR/scripts/*.sh
 		chmod +x /koolshare/scripts/easytier_config.sh
+		chmod +x /koolshare/scripts/uninstall_easytier.sh
 		echo_date "✓ 脚本文件复制成功"
 	else
 		echo_date "✗ 找不到脚本目录: $SOURCE_DIR/scripts/"
