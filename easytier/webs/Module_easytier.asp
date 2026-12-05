@@ -757,7 +757,7 @@
 												</tr>
 											</table>
 										</div>
-										<div style="margin: 10px 0 10px 15px;" class="splitLine"></div>
+										<div style="margin: 10px 0 10px 4px;" class="splitLine"></div>
 										<div style="margin:10px 0 0 15px">
 											<li>EasyTier 是一个简单易用的 VPN 组网方案，支持跨平台部署。</li>
 											<li>请通过 <a href="https://easytier.cn/web/index.html#/config_generator"
