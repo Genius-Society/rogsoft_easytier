@@ -644,7 +644,8 @@
 										<div style="margin: 10px 0 10px 5px;" class="splitLine"></div>
 										<div class="SimpleNote">
 											<a href="https://github.com/EasyTier/EasyTier"
-												target="_blank"><em>EasyTier</em></a>是一个简单、安全、去中心化的内网穿透VPN组网方案，使用Rust语言和Tokio框架实现。
+												target="_blank"><em>EasyTier</em></a> 是一个简单、安全、去中心化的内网穿透 VPN 组网方案，使用
+											Rust 语言和 Tokio 框架实现。
 											<br />
 											<span><a type="button" href="https://github.com/EasyTier/EasyTier"
 													target="_blank" class="ks_btn">项目地址</a></span>
@@ -739,8 +740,8 @@
 													<td>
 														<input type="checkbox" id="easytier_autostart"
 															style="vertical-align:middle;">
-														<span
-															style="color:#FC0;margin-left:5px;">勾选后系统重启时自动启动EasyTier服务</span>
+														<span style="color:#FC0;margin-left:5px;">勾选后系统重启时自动启动 EasyTier
+															服务</span>
 														<div id="autostart_warning"
 															style="margin-top:5px; color:#ff6666; display:none;">
 															<i class="fa fa-exclamation-triangle"></i> 请先粘贴配置文件内容后再设置自启动
@@ -758,7 +759,7 @@
 										</div>
 										<div style="margin: 10px 0 10px 15px;" class="splitLine"></div>
 										<div style="margin:10px 0 0 15px">
-											<li>EasyTier是一个简单易用的VPN组网方案，支持跨平台部署。</li>
+											<li>EasyTier 是一个简单易用的 VPN 组网方案，支持跨平台部署。</li>
 											<li>请通过 <a href="https://easytier.cn/web/index.html#/config_generator"
 													target="_blank" style="color:#00ffe4;">官方配置生成工具</a> 生成配置文件。</li>
 											<li>配置文件支持 YAML 或 TOML 格式，请确保格式正确。</li>
