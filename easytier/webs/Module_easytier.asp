@@ -724,7 +724,7 @@
 												<tr>
 													<td colspan="2" style="text-align:center;">
 														<input class="button_gen" style="margin:5px;" id="service_start"
-															onClick="service_action('start')" type="button"
+															onClick="service_action('restart')" type="button"
 															value="启动服务" />
 														<input class="button_gen" style="margin:5px; display:none;"
 															id="service_stop" onClick="service_action('stop')"
