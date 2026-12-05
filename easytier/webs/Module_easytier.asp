@@ -647,8 +647,7 @@
 												target="_blank"><em>EasyTier</em></a>是一个简单、安全、去中心化的内网穿透VPN组网方案，使用Rust语言和Tokio框架实现。
 											<br />
 											<span><a type="button" href="https://github.com/EasyTier/EasyTier"
-													target="_blank" class="ks_btn"
-													style="margin-left:5px;">项目地址</a></span>
+													target="_blank" class="ks_btn">项目地址</a></span>
 											<span><a type="button" class="ks_btn" href="javascript:void(0);"
 													onclick="get_log(1)" style="margin-left:5px;">插件日志</a></span>
 										</div>
