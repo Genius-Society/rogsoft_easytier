@@ -1,41 +1,20 @@
 #!/bin/sh
 
+# EasyTier for koolcenter软件中心安装脚本
+# 适用于RT-BT86U - 修复版
 
-# 模块基本信息
-MODULE="easytier"
-VERSION="1.0.0"
-
-# 路径定义
-KS_DIR="/koolshare"
-
-source $KS_DIR/scripts/base.sh
+source /koolshare/scripts/base.sh
 alias echo_date='echo 【$(date +"%Y年%m月%d日 %H:%M:%S")】'
-BIN_DIR="$KS_DIR/bin"
-SCRIPT_DIR="$KS_DIR/scripts"
-WEB_DIR="$KS_DIR/webs"
-RES_DIR="$KS_DIR/res"
-INIT_DIR="$KS_DIR/init.d"
-CONFIG_DIR="$KS_DIR/configs"
 
-# 自动检测安装源目录：优先使用脚本自身所在目录，
-# 兼容软件中心离线安装（可能解压到 /tmp/ 下的任意路径）
-detect_source_dir() {
-    local script_dir="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
-    if [ -f "$script_dir/install.sh" ] && [ -f "$script_dir/config.json.js" ]; then
-        echo "$script_dir"
-    elif [ -d "/tmp/easytier" ] && [ -f "/tmp/easytier/install.sh" ]; then
-        echo "/tmp/easytier"
-    elif [ -d "/tmp/$MODULE" ] && [ -f "/tmp/$MODULE/install.sh" ]; then
-        echo "/tmp/$MODULE"
-    else
-        # 最后尝试从环境变量或参数获取
-        echo "$script_dir"
-    fi
-}
-SOURCE_DIR="$(detect_source_dir)"
-export SOURCE_DIR
+DIR="/koolshare"
+INSTALL_DIR="/koolshare"
+CONFIG_DIR="/koolshare/configs"
 
-# 设置互斥锁
+# 软件中心要求的目录结构
+WEB_DIR="/koolshare/webs"
+RES_DIR="/koolshare/res"
+
+# 设置权限
 set_lock(){
     exec 1000>"/tmp/easytier_install.lock"
     flock -x 1000
@@ -44,185 +23,192 @@ set_lock(){
 unset_lock(){
     flock -u 1000
     exec 1000>&-
-    rm -f /tmp/easytier_install.lock
 }
 
+# 检查架构
 check_arch(){
-    ARCH=$(uname -m)
-    case "$ARCH" in
-        aarch64|armv7l|armv6l)
-            echo_date "✅ 检测到支持的架构: $ARCH"
-            ;;
-        *)
-            echo_date "❌ 错误: 不支持的架构: $ARCH"
-            echo_date "仅支持 ARM64 (aarch64) 和 ARM32 (armv7l/armv6l)"
-            exit 1
-            ;;
-    esac
-}
-
-check_space(){
-    local available=$(df $KS_DIR | tail -1 | awk '{print $4}')
-    local required=5000
-    if [ "$available" -lt "$required" ]; then
-        echo_date "⚠️ 警告: 分区可用空间不足，可能导致安装失败！"
-    fi
-}
-
-install_files(){
-    echo_date "开始复制文件..."
-    
-    # 1. 拷贝并重命名二进制核心
-    if [ "$ARCH" = "aarch64" ]; then
-        BIN_SRC="$SOURCE_DIR/bin/easytier-core_arm64"
-    else
-        BIN_SRC="$SOURCE_DIR/bin/easytier-core_arm32"
-    fi
-
-    if [ -f "$BIN_SRC" ]; then
-        cp -f "$BIN_SRC" $BIN_DIR/easytier-core
-        chmod 755 $BIN_DIR/easytier-core
-        echo_date "✓ 核心二进制文件复制成功"
-    else
-        echo_date "❌ 找不到核心文件: $BIN_SRC"
+    if [ "$(uname -m)" != "aarch64" ]; then
+        echo_date "错误: 此插件仅支持ARM64架构 (RT-BT86U)"
         exit 1
     fi
+}
+
+# 检查空间
+check_space(){
+    local available=$(df /koolshare | tail -1 | awk '{print $4}')
+    local required=5000
+    if [ "$available" -lt "$required" ]; then
+        echo_date "警告: 可用空间不足，建议至少5MB"
+    fi
+}
+
+# 安装文件
+install_files(){
+    echo_date "安装文件..."
     
-    # 2. 拷贝主控脚本
-    if [ -f "$SOURCE_DIR/scripts/easytier_config.sh" ]; then
-        cp -f "$SOURCE_DIR/scripts/easytier_config.sh" $SCRIPT_DIR/easytier_config.sh
-        chmod 755 $SCRIPT_DIR/easytier_config.sh
-        echo_date "✓ 主控脚本复制成功"
+    # 确定源文件目录
+    # 软件中心解压到 /tmp/easytier，所以使用绝对路径
+    SOURCE_DIR="/tmp/easytier"
+    echo_date "源文件目录: $SOURCE_DIR"
+    echo_date "当前工作目录: $(pwd)"
+    
+    # 列出源目录内容用于调试
+    echo_date "源目录内容:"
+    ls -la $SOURCE_DIR 2>&1
+    
+    # 复制二进制
+    if [ -f "$SOURCE_DIR/bin/easytier-core" ]; then
+        cp -f "$SOURCE_DIR/bin/easytier-core" $INSTALL_DIR/bin/
+        chmod +x $INSTALL_DIR/bin/easytier-core
+        echo_date "✓ 二进制文件复制成功"
+    else
+        echo_date "✗ 找不到二进制文件: $SOURCE_DIR/bin/easytier-core"
     fi
     
-    # 3. 拷贝 Web UI
+    # 复制脚本
+    if [ -f "$SOURCE_DIR/scripts/easytier_config.sh" ]; then
+        cp -f "$SOURCE_DIR/scripts/easytier_config.sh" $INSTALL_DIR/scripts/
+        # 软件中心API需要脚本在/koolshare/scripts/目录
+        cp -f "$SOURCE_DIR/scripts/easytier_config.sh" /koolshare/scripts/easytier_config.sh
+        chmod +x $INSTALL_DIR/scripts/*.sh
+        chmod +x $INSTALL_DIR/scripts/*.cgi
+        chmod +x /koolshare/scripts/easytier_config.sh
+        echo_date "✓ 脚本文件复制成功"
+    else
+        echo_date "✗ 找不到脚本目录: $SOURCE_DIR/scripts/"
+    fi
+    
+    # 复制Web界面
     if [ -f "$SOURCE_DIR/webs/Module_easytier.asp" ]; then
         cp -f "$SOURCE_DIR/webs/Module_easytier.asp" $WEB_DIR/Module_easytier.asp
         echo_date "✓ Web界面复制成功"
+    else
+        echo_date "✗ 找不到Web界面: $SOURCE_DIR/webs/Module_easytier.asp"
     fi
     
-    # 4. 拷贝图标与配置
+    # 复制插件信息
+    if [ -f "$SOURCE_DIR/config.json.js" ]; then
+        cp -f "$SOURCE_DIR/config.json.js" $INSTALL_DIR/
+        echo_date "✓ 配置文件复制成功"
+    else
+        echo_date "✗ 找不到配置文件: $SOURCE_DIR/config.json.js"
+    fi
+    
+    # 复制图标
     if [ -f "$SOURCE_DIR/res/easytier.png" ]; then
         cp -f "$SOURCE_DIR/res/easytier.png" $RES_DIR/icon-easytier.png
-    fi
-    if [ -f "$SOURCE_DIR/config.json.js" ]; then
-        cp -f "$SOURCE_DIR/config.json.js" $KS_DIR/
+        echo_date "✓ 图标文件复制成功"
+    else
+        echo_date "✗ 找不到图标文件: $SOURCE_DIR/res/easytier.png"
     fi
     
-    # 确保配置目录存在
-    mkdir -p $CONFIG_DIR
+    # 创建默认配置
+    cat > $CONFIG_DIR/easytier.conf << EOF
+ipv4=10.0.0.1
+network_name=my-network
+network_secret=change-me
+peers=
+enable=0
+EOF
+    
+    chmod 600 $CONFIG_DIR/easytier.conf
 }
 
+# 创建启动脚本 - 已由单独的文件提供，无需创建
+
+# 创建卸载脚本
 create_uninstall_script(){
-    # 动态生成卸载脚本，注意清理我们在前后端用到的新 DBUS 变量和二进制文件
-    cat > $SCRIPT_DIR/uninstall_easytier.sh <<-EOF
+    cat > $INSTALL_DIR/scripts/uninstall_easytier.sh << 'EOF'
 #!/bin/sh
-source ${KS_DIR}/scripts/base.sh
+source /koolshare/scripts/base.sh
 
-echo_date "⏹️ 正在停止 EasyTier 服务..."
-sh ${KS_DIR}/scripts/easytier_config.sh stop >/dev/null 2>&1
+# 停止服务
+/koolshare/scripts/easytier_config.sh stop
 
-echo_date "🗑️ 正在清理文件..."
-rm -f ${KS_DIR}/bin/easytier-core
-rm -f ${KS_DIR}/webs/Module_easytier.asp
-rm -f ${KS_DIR}/res/icon-easytier.png
-rm -f ${KS_DIR}/scripts/easytier_config.sh
-rm -f ${KS_DIR}/init.d/S99easytier.sh
-rm -f ${KS_DIR}/init.d/N99easytier.sh
-rm -rf ${KS_DIR}/configs/easytier.conf
+# 删除文件
+rm -f /koolshare/configs/easytier.conf
+rm -f /koolshare/webs/Module_easytier.asp
+rm -f /koolshare/res/icon-easytier.png
+rm -f /koolshare/scripts/easytier_config.sh
+rm -f /koolshare/scripts/uninstall_easytier.sh
 
-echo_date "🧹 正在清理系统配置(dbus)..."
-# 清理软件中心注册信息
+# 删除计划任务
+cru d easytier_check
+
+# 删除dbus设置
 dbus remove softcenter_module_easytier_version
 dbus remove softcenter_module_easytier_install
 dbus remove softcenter_module_easytier_name
 dbus remove softcenter_module_easytier_title
 dbus remove softcenter_module_easytier_description
-
-# 清理咱们优化后的专有配置
 dbus remove easytier_version
-dbus remove easytier_autostart
-dbus remove easytier_config_content
-dbus remove easytier_config_content_encoded
-
-# 兼容清理旧版残留
 dbus remove easytier_enable
 dbus remove easytier_ip
 dbus remove easytier_name
 dbus remove easytier_secret
 dbus remove easytier_peers
 
-rm -f ${KS_DIR}/scripts/uninstall_easytier.sh
-echo_date "✅ EasyTier 已彻底卸载！"
+# 完成
+echo_date "EasyTier 已卸载完成" >> /tmp/easytier_uninstall.log
 EOF
-    chmod 755 $SCRIPT_DIR/uninstall_easytier.sh
+    chmod +x $INSTALL_DIR/scripts/uninstall_easytier.sh
 }
 
+# 添加到软件中心 - 关键修复部分
 add_to_software_center(){
-    echo_date "写入软件中心配置..."
+    echo_date "添加到软件中心..."
     
-    # 注册软件中心信息
+    # 版本号
+    VERSION="1.2.1"
+    
+    # 设置软件中心需要的dbus变量 - 这是关键！
     dbus set softcenter_module_easytier_version="$VERSION"
     dbus set softcenter_module_easytier_install="1"
     dbus set softcenter_module_easytier_name="easytier"
     dbus set softcenter_module_easytier_title="EasyTier"
-    dbus set softcenter_module_easytier_description="简单、安全、去中心化的内网穿透 VPN"
+    dbus set softcenter_module_easytier_description="EasyTier 是一个简单、安全、去中心化的内网穿透 VPN 组网方案"
     dbus set easytier_version="$VERSION"
+    dbus set easytier_enable=0
+    dbus set easytier_ip=""
+    dbus set easytier_name=""
+    dbus set easytier_secret=""
+    dbus set easytier_peers=""
     
-    # 默认自启动
-    [ -z "$(dbus get easytier_autostart)" ] && dbus set easytier_autostart="1"
-
-    # 生成开机自启脚本 S99 (修复原版无脑自启的 Bug)
-    cat > $INIT_DIR/S99easytier.sh <<-EOF
+    # 创建软件中心启动脚本
+    cat > /koolshare/init.d/S99easytier.sh << 'EOF'
 #!/bin/sh
-source ${KS_DIR}/scripts/base.sh
-# 检查是否勾选了开机自启动
-if [ "\$(dbus get easytier_autostart)" = "1" ]; then
-    if [ -f ${KS_DIR}/scripts/easytier_config.sh ]; then
-        sh ${KS_DIR}/scripts/easytier_config.sh start
-    fi
+source /koolshare/scripts/base.sh
+if [ -f /koolshare/scripts/easytier_config.sh ]; then
+    /koolshare/scripts/easytier_config.sh start
 fi
 EOF
-    chmod 755 $INIT_DIR/S99easytier.sh
-
-    # 生成关机停止脚本 N99
-    cat > $INIT_DIR/N99easytier.sh <<-EOF
+    chmod +x /koolshare/init.d/S99easytier.sh
+    
+    # 创建软件中心停止脚本
+    cat > /koolshare/init.d/N99easytier.sh << 'EOF'
 #!/bin/sh
-if [ -f ${KS_DIR}/scripts/easytier_config.sh ]; then
-    sh ${KS_DIR}/scripts/easytier_config.sh stop
+source /koolshare/scripts/base.sh
+if [ -f /koolshare/scripts/easytier_config.sh ]; then
+    /koolshare/scripts/easytier_config.sh stop
 fi
 EOF
-    chmod 755 $INIT_DIR/N99easytier.sh
+    chmod +x /koolshare/init.d/N99easytier.sh
 }
 
+# 主安装流程
 main(){
     set_lock
-    echo_date "======================================================="
-    echo_date "开始安装 EasyTier v$VERSION ..."
-    echo_date "安装源目录: $SOURCE_DIR"
-
-    if [ ! -f "$SOURCE_DIR/install.sh" ]; then
-        echo_date "❌ 错误: 找不到安装源文件！"
-        unset_lock
-        exit 1
-    fi
-
+    echo_date "开始安装EasyTier..."
+    
     check_arch
     check_space
     install_files
     create_uninstall_script
     add_to_software_center
-
-    # ===== 把这一段删除或注释掉，不要抢软件中心的活 =====
-    # if [ -d "$SOURCE_DIR" ] && [ "$SOURCE_DIR" != "/" ]; then
-    #     echo_date "清理临时安装文件..."
-    #     rm -rf "$SOURCE_DIR"
-    # fi
-
-    echo_date "✅ EasyTier 安装完成！"
+    
+    echo_date "EasyTier 安装完成！"
     echo_date "请访问 http://$(nvram get lan_ipaddr)/Module_easytier.asp 进行配置"
-    echo_date "======================================================="
-
+    
     unset_lock
 }
 
