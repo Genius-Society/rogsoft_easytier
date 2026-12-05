@@ -127,4 +127,5 @@ def release(proj_name="cloudreve", repo_name="cloudreve/cloudreve"):
 
 
 if __name__ == "__main__":
+    rm_cr()
     pack("easytier")
