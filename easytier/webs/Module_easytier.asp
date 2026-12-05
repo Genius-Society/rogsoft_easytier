@@ -1,357 +1,348 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
 <head>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="Cache-Control" content="no-store">
-    <title>软件中心 - EasyTier</title>
-    <link rel="stylesheet" href="/index_style.css">
-    <link rel="stylesheet" href="/form_style.css">
-    <link rel="stylesheet" href="/res/softcenter.css">
-    <script src="/js/jquery.js"></script>
-    <script src="/state.js"></script>
-    <script src="/general.js"></script>
-    <script src="/popup.js"></script>
-    <script src="/help.js"></script>
-    <script src="/res/softcenter.js"></script>
-    <style>
-        body {
-            background: #263238;
-            color: #edf2f5;
-            font: 14px/1.6 Arial, "Microsoft Yahei", sans-serif;
-            margin: 0
-        }
+<meta http-equiv="X-UA-Compatible" content="IE=Edge" />
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="-1" />
+<link rel="shortcut icon" href="/koolshare/res/icon-easytier.png" />
+<link rel="icon" href="/koolshare/res/icon-easytier.png" />
+<title>软件中心 - EasyTier</title>
+<link rel="stylesheet" type="text/css" href="index_style.css">
+<link rel="stylesheet" type="text/css" href="form_style.css">
+<link rel="stylesheet" type="text/css" href="usp_style.css">
+<link rel="stylesheet" type="text/css" href="css/element.css">
+<link rel="stylesheet" type="text/css" href="/device-map/device-map.css">
+<link rel="stylesheet" type="text/css" href="/js/table/table.css">
+<link rel="stylesheet" type="text/css" href="/res/layer/theme/default/layer.css">
+<link rel="stylesheet" type="text/css" href="/res/softcenter.css">
+<script language="JavaScript" type="text/javascript" src="/js/jquery.js"></script>
+<script language="JavaScript" type="text/javascript" src="/state.js"></script>
+<script language="JavaScript" type="text/javascript" src="/popup.js"></script>
+<script language="JavaScript" type="text/javascript" src="/help.js"></script>
+<script language="JavaScript" type="text/javascript" src="/js/httpApi.js"></script>
+<script language="JavaScript" type="text/javascript" src="/client_function.js"></script>
+<script language="JavaScript" type="text/javascript" src="/general.js"></script>
+<script language="JavaScript" type="text/javascript" src="/js/table/table.js"></script>
+<script language="JavaScript" type="text/javascript" src="/res/softcenter.js"></script>
+<style>
+a:focus { outline: none; }
+.SimpleNote { padding:5px 5px; }
+i { color: #FC0; font-style: normal; } 
+.loadingBarBlock{ width:740px; }
+.popup_bar_bg_ks{ position:fixed; margin: auto; top: 0; left: 0; width:100%; height:100%; z-index:99; filter:alpha(opacity=90); visibility:hidden; background:rgba(68, 79, 83, 0.85); }
+.FormTitle em { color: #00ffe4; font-style: normal; }
+.FormTable th { width: 30%; }
+.formfonttitle { font-family: Roboto-Light, "Microsoft JhengHei"; font-size: 18px; margin-left: 5px; }
+.FormTitle, .FormTable th, .FormTable td { font-size: 14px; font-family: Roboto-Light, "Microsoft JhengHei"; }
+</style>
+<script type="text/javascript">
+var dbus = {};
+var refresh_flag = 0;
+var count_down;
 
-        #et_layout {
-            width: 1000px;
-            margin: 24px auto;
-            display: flex;
-            align-items: flex-start;
-            gap: 16px
-        }
+function init() {
+    show_menu(menu_hook);
+    register_event();
+    get_dbus_data();
+    check_status();
+}
 
-        #et_menu {
-            width: 190px;
-            flex: none
-        }
+function get_dbus_data() {
+    $.ajax({
+        type: "GET", url: "/_api/easytier_", dataType: "json", async: false,
+        success: function(data) {
+            dbus = (data && data.result && data.result[0]) ? data.result[0] : {};
+            conf2obj();
+        },
+        error: function() { conf2obj(); }
+    });
+}
 
-        #et_main {
-            width: 780px;
-            min-width: 0
-        }
+function conf2obj() {
+    // 兼容解析包含中文的 Base64 配置
+    if (dbus['easytier_config_content_encoded']) {
+        try {
+            E("easytier_config_content").value = decodeURIComponent(escape(atob(dbus['easytier_config_content_encoded'])));
+        } catch(e) { console.log("Base64解码失败:", e); }
+    }
+    if (dbus['easytier_autostart']) E("easytier_autostart").checked = dbus['easytier_autostart'] !== "0";
+    if (dbus["easytier_version"]) E("easytier_version").innerHTML = " - " + dbus["easytier_version"];
+    
+    E("easytier_status").style.display = "";
+    update_autostart_availability();
+}
 
-        #tabMenu {
-            max-width: 100%
-        }
+function update_autostart_availability() {
+    var content = E("easytier_config_content").value.trim();
+    E("easytier_autostart").disabled = !content;
+    E("autostart_warning").style.display = content ? "none" : "";
+}
 
-        #et_content {
-            width: 100%;
-            box-sizing: border-box;
-            background: #303e44;
-            border: 1px solid #64757c;
-            border-radius: 8px;
-            padding: 24px
-        }
+function menu_hook(title, tab) {
+    tabtitle[tabtitle.length - 1] = new Array("", "easytier");
+    tablink[tablink.length - 1] = new Array("", "Module_easytier.asp");
+}
 
-        #et_content h1 {
-            font-size: 26px;
-            margin: 0
+function register_event() {
+    $(".popup_bar_bg_ks").click(function() { count_down = -1; });
+    $(window).resize(function(){
+        if($('.popup_bar_bg_ks').css("visibility") == "visible"){
+            var log_h_offset = ((window.innerHeight || document.documentElement.clientHeight) - E("loadingBarBlock").clientHeight) / 2;
+            var log_w_offset = ((window.innerWidth || document.documentElement.clientWidth) - E("loadingBarBlock").clientWidth) / 2 + 90;
+            $('#loadingBarBlock').offset({top: log_h_offset, left: log_w_offset});
         }
+    });
+}
 
-        #et_content h2 {
-            font-size: 18px;
-            margin: 24px 0 10px
+function check_status() {
+    var postData = {"id": parseInt(Math.random() * 100000000), "method": "easytier_config.sh", "params": ['status'], "fields": ""};
+    $.ajax({
+        type: "POST", url: "/_api/", data: JSON.stringify(postData), dataType: "json", timeout: 5000,
+        success: function(response) {
+            var text = (response && response.result) ? response.result : "停止";
+            E("easytier_status_text").innerHTML = text;
+            E("service_start").style.display = (text === "运行") ? "none" : "";
+            E("service_stop").style.display = (text === "运行") ? "" : "none";
+            E("service_restart").style.display = (text === "运行") ? "" : "none";
+            setTimeout(check_status, 10000);
+        },
+        error: function() {
+            E("easytier_status_text").innerHTML = "停止";
+            setTimeout(check_status, 5000);
         }
+    });
+}
 
-        .et_heading {
-            display: flex;
-            align-items: center;
-            gap: 12px
-        }
+// 封装表单提取逻辑
+function get_config_data() {
+    var content = E("easytier_config_content").value.trim();
+    if (!content) { alert("配置文件内容不能为空！"); return null; }
+    var data = {};
+    // 安全地将含中文文本转为Base64
+    data['easytier_config_content_encoded'] = btoa(unescape(encodeURIComponent(content)));
+    data['easytier_autostart'] = E("easytier_autostart").checked ? '1' : '0';
+    return data;
+}
 
-        #return_btn {
-            cursor: pointer;
-            margin-left: auto;
-            flex: none
-        }
+function save_config() {
+    var data = get_config_data();
+    if (!data) return false;
+    var postData = {"id": parseInt(Math.random()*100000000), "method": "easytier_config.sh", "params": ["save_config", "web_submit"], "fields": data};
+    $.ajax({
+        type: "POST", url: "/_api/", data: JSON.stringify(postData), dataType: "json", timeout: 10000,
+        success: function() { get_log(0); },
+        error: function() { alert("配置保存超时或失败！"); }
+    });
+}
 
-        .et_hint {
-            color: #bdccd3;
-            font-size: 13px;
-            margin: 6px 0 12px
-        }
+function service_action(action) {
+    var data = get_config_data();
+    if (!data) return false;
+    var postData = {"id": parseInt(Math.random()*100000000), "method": "easytier_config.sh", "params": [action, "web_submit"], "fields": data};
+    $.ajax({
+        type: "POST", url: "/_api/", data: JSON.stringify(postData), dataType: "json", timeout: 15000,
+        success: function() { get_log(0); },
+        error: function() { alert("服务操作超时或失败！"); }
+    });
+}
 
-        .et_row {
-            display: grid;
-            grid-template-columns: 180px minmax(0, 1fr);
-            gap: 14px;
-            padding: 12px 0;
-            border-bottom: 1px solid #46565d;
-            align-items: start
-        }
+function save_autostart_config() {
+    var val = E("easytier_autostart").checked ? '1' : '0';
+    var postData = {"id": parseInt(Math.random()*100000000), "method": "easytier_config.sh", "params": ["save_autostart", "web_submit"], "fields": {"easytier_autostart": val}};
+    $.ajax({
+        type: "POST", url: "/_api/", data: JSON.stringify(postData), dataType: "json", timeout: 10000,
+        success: function() { get_log(0); },
+        error: function() { alert("自启动设置保存失败！"); }
+    });
+}
 
-        .et_row>label {
-            padding-top: 6px
-        }
-
-        #et_content input[type=text],
-        #et_content input[type=password],
-        #et_content input[type=number],
-        #et_content textarea {
-            background: #1e2a30;
-            color: #fff;
-            border: 1px solid #82949d;
-            border-radius: 4px;
-            padding: 8px;
-            font: 14px/1.4 monospace;
-            box-sizing: border-box;
-            width: 100%;
-            max-width: 100%
-        }
-
-        #et_content input[type=checkbox] {
-            width: 17px;
-            height: 17px;
-            vertical-align: middle;
-            margin: 0 6px 0 0
-        }
-
-        #et_content textarea {
-            resize: vertical;
-            min-height: 84px
-        }
-
-        #et_content button {
-            background: #526871;
-            color: #fff;
-            border: 1px solid #90a4ae;
-            border-radius: 5px;
-            padding: 9px 16px;
-            cursor: pointer;
-            font-size: 14px
-        }
-
-        #et_content button.primary {
-            background: #126a90;
-            border-color: #65b7d9
-        }
-
-        #et_content button:disabled {
-            opacity: .5;
-            cursor: wait
-        }
-
-        #et_content input:focus,
-        #et_content textarea:focus,
-        #et_content button:focus {
-            outline: 2px solid #76d4ff;
-            outline-offset: 2px
-        }
-
-        .et_actions {
-            display: flex;
-            gap: 12px;
-            align-items: center;
-            flex-wrap: wrap;
-            margin-top: 22px
-        }
-
-        #et_message {
-            white-space: pre-wrap;
-            color: #ffcc9e;
-            margin: 12px 0
-        }
-
-        #et_state {
-            border: 1px solid #93a4ad;
-            border-radius: 20px;
-            padding: 3px 12px;
-            white-space: nowrap
-        }
-
-        #et_state[data-state=running] {
-            color: #a5e2bc;
-            border-color: #7bc899
-        }
-
-        #et_state[data-state=error] {
-            color: #ffbb98;
-            border-color: #df9672
-        }
-
-        #et_status,
-        #et_log {
-            background: #1c282e;
-            color: #d8e7ee;
-            white-space: pre-wrap;
-            overflow-wrap: anywhere;
-            max-height: 340px;
-            overflow: auto;
-            padding: 14px;
-            border: 1px solid #64757c;
-            border-radius: 4px;
-            font: 12px/1.6 monospace
-        }
-
-        #et_content a {
-            color: #8bd6fa
-        }
-
-        #et_content details {
-            margin-top: 20px
-        }
-
-        #et_content summary {
-            cursor: pointer
-        }
-
-        #et_content [hidden] {
-            display: none !important
-        }
-
-        @media(max-width:1050px) {
-            #et_layout {
-                width: auto;
-                margin: 16px
+function get_log(action) {
+    E("ok_button").style.visibility = "hidden";
+    showWBLoadingBar();
+    $.ajax({
+        url: '/_temp/easytier_log.txt', type: 'GET', cache: false, dataType: 'text',
+        success: function(response) {
+            var retArea = E("log_content");
+            if (response.indexOf("XU6J03M6") !== -1) {
+                retArea.value = response.replace(/XU6J03M6/g, " ");
+                E("ok_button").style.visibility = "visible";
+                retArea.scrollTop = retArea.scrollHeight;
+                if (action == 1) { count_down = -1; refresh_flag = 0; } else { count_down = 5; refresh_flag = 1; }
+                count_down_close();
+                setTimeout(function(){ check_status(); get_dbus_data(); }, 1000);
+                return false;
             }
-
-            #et_menu {
-                width: 170px
-            }
-
-            #et_main {
-                flex: 1;
-                min-width: 0
-            }
+            setTimeout(function(){ get_log(action); }, 300);
+            retArea.value = response.replace(/XU6J03M6/g, " ");
+            retArea.scrollTop = retArea.scrollHeight;
+        },
+        error: function() {
+            E("loading_block_title").innerHTML = "暂无日志信息 ...";
+            E("log_content").value = "日志文件为空，请关闭本窗口！";
         }
+    });
+}
 
-        @media(max-width:720px) {
-            #et_menu {
-                display: none
-            }
+function showWBLoadingBar() {
+    document.scrollingElement.scrollTop = 0;
+    E("loading_block_title").innerHTML = "&nbsp;&nbsp;EasyTier日志信息";
+    E("LoadingBar").style.visibility = "visible";
+    var log_h_offset = ((window.innerHeight || document.documentElement.clientHeight) - E("loadingBarBlock").clientHeight) / 2;
+    var log_w_offset = ((window.innerWidth || document.documentElement.clientWidth) - E("loadingBarBlock").clientWidth) / 2 + 90;
+    $('#loadingBarBlock').offset({top: log_h_offset, left: log_w_offset});
+}
 
-            #et_content {
-                padding: 16px
-            }
+function hideWBLoadingBar() {
+    E("LoadingBar").style.visibility = "hidden";
+    E("ok_button").style.visibility = "hidden";
+    if (refresh_flag == 1) refreshpage();
+}
 
-            .et_row {
-                grid-template-columns: 1fr;
-                gap: 4px
-            }
+function count_down_close() {
+    if (count_down === 0) { hideWBLoadingBar(); return; }
+    if (count_down < 0) { E("ok_button1").value = "手动关闭"; return; }
+    E("ok_button1").value = "自动关闭（" + count_down + "）";
+    --count_down;
+    setTimeout(count_down_close, 1000);
+}
 
-            .et_heading {
-                align-items: flex-start;
-                flex-direction: column
-            }
-        }
-    </style>
-    <script src="/res/easytier.js"></script>
+function clear_config() {
+    if (confirm("确定要清空配置文件内容吗？")) {
+        E("easytier_config_content").value = "";
+        update_autostart_availability();
+    }
+}
+
+function clear_runtime_log() {
+    if (confirm("确定要清空 EasyTier 运行日志吗？")) {
+        var postData = {"id": parseInt(Math.random()*100000000), "method": "easytier_config.sh", "params": ["clear_runtime_log", "web_submit"], "fields": {}};
+        $.ajax({
+            type: "POST", url: "/_api/", data: JSON.stringify(postData), dataType: "json", timeout: 10000,
+            success: function() { alert("运行日志已清空！"); },
+            error: function() { alert("清空运行日志失败！"); }
+        });
+    }
+}
+</script>
 </head>
-
-<body id="app" skin="ASUSWRT">
+<body id="app" skin='<% nvram_get("sc_skin"); %>' onload="init();">
     <div id="TopBanner"></div>
     <div id="Loading" class="popup_bg"></div>
-    <div id="et_layout">
-        <aside id="et_menu">
-            <div id="mainMenu"></div>
-            <div id="subMenu"></div>
-        </aside>
-        <div id="et_main">
-            <div id="tabMenu" class="submenuBlock"></div>
-            <main id="et_content">
-                <div class="et_heading">
-                    <h1>EasyTier 异地组网</h1><span id="et_state" role="status">正在读取</span><img id="return_btn"
-                        alt="返回软件中心" title="返回软件中心" src="/images/backprev.png" onclick="reload_Soft_Center();"
-                        onmouseover="this.src='/images/backprevclick.png'" onmouseout="this.src='/images/backprev.png'">
-                </div>
-                <p class="et_hint">RT-AX86U · Koolshare HND · <span id="et_version">插件 1.0.0 / 核心 2.6.4</span></p>
-                <p>同一虚拟网络使用相同的网络名与密码。连接节点可填写自建入口或受信任的共享节点；无需中心控制器。</p>
-                <div id="et_message" role="alert" aria-live="polite"></div>
-                <form id="et_form" autocomplete="off">
-                    <div class="et_row"><label for="enable">服务开关</label>
-                        <div><label><input id="enable" type="checkbox">启用 EasyTier，并在开机后恢复</label></div>
+    <div id="LoadingBar" class="popup_bar_bg_ks" style="z-index: 201;" >
+        <table cellpadding="5" cellspacing="0" id="loadingBarBlock" class="loadingBarBlock" align="center">
+            <tr>
+                <td height="100">
+                    <div id="loading_block_title" style="margin:10px auto;margin-left:10px;width:85%; font-size:12pt;"></div>
+                    <div id="loading_block_spilt" style="margin:10px 0 10px 5px;">
+                        <li><font color="#ffcc00">请等待日志显示完毕，并出现自动关闭按钮！</font></li>
+                        <li><font color="#ffcc00">在此期间请不要刷新本页面，不然可能导致问题！</font></li>
                     </div>
-                    <h2>网络身份</h2>
-                    <div class="et_row"><label for="network">网络名</label>
-                        <div><input id="network" type="text" maxlength="64" spellcheck="false" required>
-                            <p class="et_hint">1–64 个英文、数字、点、下划线或连字符，建议使用独特名称。</p>
-                        </div>
+                    <div style="margin-left:15px;margin-right:15px;margin-top:10px;outline: 1px solid #3c3c3c;overflow:hidden">
+                        <textarea cols="50" rows="25" wrap="off" readonly="readonly" id="log_content" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="border:1px solid #000;width:99%; font-family:'Lucida Console'; font-size:11px;background:transparent;color:#FFFFFF;outline: none;padding-left:5px;padding-right:22px;overflow-x:hidden"></textarea>
                     </div>
-                    <div class="et_row"><label for="secret">网络密码</label>
-                        <div><input id="secret" type="password" maxlength="128" autocomplete="new-password">
-                            <p id="secret_hint" class="et_hint">首次启用须设置密码。8–128 个可打印 ASCII 字符。</p>
-                        </div>
+                    <div id="ok_button" class="apply_gen" style="background:#000;visibility:hidden;">
+                        <input id="ok_button1" class="button_gen" type="button" onclick="hideWBLoadingBar()" value="确定">
                     </div>
-                    <div class="et_row"><label for="hostname">节点名称</label>
-                        <div><input id="hostname" type="text" maxlength="32" spellcheck="false" required></div>
-                    </div>
-                    <h2>连接设置</h2>
-                    <div class="et_row"><label for="dhcp">虚拟 IPv4</label>
-                        <div><label><input id="dhcp" type="checkbox">自动分配（EasyTier DHCP）</label>
-                            <p class="et_hint">固定地址模式下，各节点须使用同一虚拟网段中的不同地址。</p>
-                        </div>
-                    </div>
-                    <div class="et_row" id="ipv4_row"><label for="ipv4">固定虚拟地址</label>
-                        <div><input id="ipv4" type="text" placeholder="10.144.144.1/24" spellcheck="false"></div>
-                    </div>
-                    <div class="et_row"><label for="peers">连接节点</label>
-                        <div><textarea id="peers" rows="3" spellcheck="false"
-                                placeholder="tcp://入口域名:11010&#10;udp://公网IPv4:11010"></textarea>
-                            <p class="et_hint">每行一个 TCP 或 UDP 地址，最多 16 个。留空时作为等待连接的入口节点。无公网地址时，须填写可达的其他节点。</p>
-                        </div>
-                    </div>
-                    <div class="et_row"><label for="port">本机监听端口</label>
-                        <div><input id="port" type="number" min="1024" max="65535" required><label><input id="open_port"
-                                    type="checkbox">在路由器防火墙放行该 TCP / UDP 端口</label>
-                            <p class="et_hint">默认不放行。接受公网主动连接时需启用；上级 NAT 仍需单独转发端口。管理 RPC 15888 仅绑定本机。</p>
-                        </div>
-                    </div>
-                    <div class="et_row"><label for="mtu">虚拟网卡 MTU</label>
-                        <div><input id="mtu" type="number" min="576" max="1500" required></div>
-                    </div>
-                    <h2>子网访问</h2>
-                    <div class="et_row"><label for="proxy_cidrs">发布本地子网</label>
-                        <div><textarea id="proxy_cidrs" rows="2" spellcheck="false"
-                                placeholder="192.168.50.0/24"></textarea>
-                            <p class="et_hint">每行一个网络 CIDR。通过 EasyTier 用户态代理，让同网节点访问这些本地子网。留空则不发布；各站点 LAN 网段应避免重叠。</p>
-                        </div>
-                    </div>
-                    <div class="et_row"><label for="lan_access">LAN 主动访问远端</label>
-                        <div><label><input id="lan_access" type="checkbox">允许主 LAN 网桥设备经 EasyTier 访问远端网络</label>
-                            <p class="et_hint">使用 etks0 上的 NAT；远端须发布目标子网。LAN 设备须以本路由器为网关。仅适用于主 LAN，不包含访客网络。</p>
-                        </div>
-                    </div>
-                    <div class="et_row"><label for="allow_router">虚拟网络访问路由器</label>
-                        <div><label><input id="allow_router" type="checkbox">允许虚拟网卡上的节点访问路由器本机服务</label>
-                            <p class="et_hint">默认关闭。开启后包含本机管理服务；已发布子网的用户态代理也可访问该子网内的地址。</p>
-                        </div>
-                    </div>
-                    <div class="et_actions"><button class="primary" id="et_save" type="submit">保存并应用</button><button
-                            id="et_disable" type="button">立即停用</button><span class="et_hint">先校验配置，再更新服务。</span></div>
-                </form>
-                <h2>运行状态</h2>
-                <p class="et_hint">“进程运行中”表示核心存活；是否联网以节点、虚拟 IP 和路由结果为准。状态约每 15 秒刷新。</p>
-                <button type="button" id="et_refresh">刷新状态</button>
-                <pre id="et_status" tabindex="0">尚无状态</pre>
-                <details>
-                    <summary>服务操作日志</summary>
-                    <pre id="et_log" tabindex="0">尚无日志</pre>
-                </details>
-                <details>
-                    <summary>使用说明与范围</summary>
-                    <p>此版本提供一个虚拟网络实例，使用 IPv4 TUN 网卡 etks0；支持 TCP / UDP 节点入口、P2P 和中继。关闭自动 UPnP，不提供公共共享中继服务。公网 IPv6、Web
-                        管理、WireGuard 门户和任意命令行参数不在本页面范围内。</p>
-                    <p>配置与密码保存在 JFFS，运行日志在内存中并限制大小。升级保留配置，卸载清除配置。网络密码留空时保留原密码。</p>
-                    <p><a href="https://easytier.cn/" target="_blank" rel="noopener noreferrer">EasyTier 官方文档</a> · <a
-                            href="https://github.com/EasyTier/EasyTier/releases/tag/v2.6.4" target="_blank"
-                            rel="noopener noreferrer">核心版本与源码</a> · 本插件尚需 RT-AX86U 实机验收。</p>
-                </details>
-            </main>
-        </div>
+                </td>
+            </tr>
+        </table>
     </div>
+    <iframe name="hidden_frame" id="hidden_frame" width="0" height="0" frameborder="0"></iframe>
+    <table class="content" align="center" cellpadding="0" cellspacing="0">
+        <tr>
+            <td width="17">&nbsp;</td>
+            <td valign="top" width="202">
+                <div id="mainMenu"></div>
+                <div id="subMenu"></div>
+            </td>
+            <td valign="top">
+                <div id="tabMenu" class="submenuBlock"></div>
+                <table width="98%" border="0" align="left" cellpadding="0" cellspacing="0">
+                    <tr>
+                        <td align="left" valign="top">
+                            <table width="760px" border="0" cellpadding="5" cellspacing="0" bordercolor="#6b8fa3" class="FormTitle" id="FormTitle">
+                                <tr>
+                                    <td bgcolor="#4D595D" colspan="3" valign="top">
+                                        <div>&nbsp;</div>
+                                        <div class="formfonttitle">EasyTier <label id="easytier_version"></label></div>
+                                        <div style="float: right; width: 15px; height: 25px; margin-top: -20px">
+                                            <img id="return_btn" alt="" onclick="reload_Soft_Center();" align="right" style="cursor: pointer; position: absolute; margin-left: -30px; margin-top: -25px;" title="返回软件中心" src="/images/backprev.png" onmouseover="this.src='/images/backprevclick.png'" onmouseout="this.src='/images/backprev.png'" />
+                                        </div>
+                                        <div style="margin: 10px 0 10px 5px;" class="splitLine"></div>
+                                        <div class="SimpleNote">
+                                            <a href="https://github.com/EasyTier/EasyTier" target="_blank"><em>EasyTier</em></a>是一个简单、安全、去中心化的内网穿透VPN组网方案。<br />
+                                            <span><a type="button" href="https://github.com/EasyTier/EasyTier" target="_blank" class="ks_btn" style="margin-left:5px;" >项目地址</a></span>
+                                            <span><a type="button" class="ks_btn" href="javascript:void(0);" onclick="get_log(1)" style="margin-left:5px;">插件日志</a></span>
+                                            <span><a type="button" class="ks_btn" href="javascript:void(0);" onclick="clear_runtime_log()" style="margin-left:5px;">清空运行日志</a></span>
+                                        </div>
+                                        <div id="easytier_status_pannel">
+                                            <table width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3" class="FormTable">
+                                                <thead><tr><td colspan="2">EasyTier - 状态</td></tr></thead>
+                                                <tr id="easytier_status" style="display: none;">
+                                                    <th>状态</th>
+                                                    <td><span style="margin-left:4px" id="easytier_status_text"></span></td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                        <div style="margin-top:10px">
+                                            <table width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3" class="FormTable">
+                                                <thead><tr><td colspan="2">EasyTier - 配置文件</td></tr></thead>
+                                                <tr>
+                                                    <th style="width: 20%;">配置文件内容</th>
+                                                    <td>
+                                                        <textarea id="easytier_config_content" style="width: 98%; height: 300px; font-family: 'Courier New', monospace; font-size: 12px;" class="input_3_table" autocorrect="off" autocapitalize="off" placeholder="请粘贴 easytier 配置文件内容..." onchange="update_autostart_availability();"></textarea>
+                                                        <div style="margin-top:5px;">
+                                                            <input class="button_gen" onClick="clear_config()" type="button" value="清空" style="font-size:12px; padding:2px 8px; margin-right:10px;" />
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                        <div class="apply_gen">
+                                            <input class="button_gen" onClick="save_config()" type="button" value="保存配置" />
+                                        </div>
+                                        <div style="margin-top:10px">
+                                            <table width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3" class="FormTable">
+                                                <thead><tr><td colspan="2">EasyTier - 服务控制</td></tr></thead>
+                                                <tr>
+                                                    <td colspan="2" style="text-align:center;">
+                                                        <input class="button_gen" style="margin:5px;" id="service_start" onClick="service_action('start')" type="button" value="启动服务" />
+                                                        <input class="button_gen" style="margin:5px; display:none;" id="service_stop" onClick="service_action('stop')" type="button" value="停止服务" />
+                                                        <input class="button_gen" style="margin:5px; display:none;" id="service_restart" onClick="service_action('restart')" type="button" value="重启服务" />
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                        <div style="margin-top:10px" id="autostart_section">
+                                            <table width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3" class="FormTable">
+                                                <thead><tr><td colspan="2">EasyTier - 自启动设置</td></tr></thead>
+                                                <tr>
+                                                    <th>开机自启动</th>
+                                                    <td>
+                                                        <input type="checkbox" id="easytier_autostart" style="vertical-align:middle;">
+                                                        <span style="color:#FC0;margin-left:5px;">勾选后系统重启时自动启动EasyTier服务</span>
+                                                        <div id="autostart_warning" style="margin-top:5px; color:#ff6666; display:none;">
+                                                            <i class="fa fa-exclamation-triangle"></i> 请先粘贴配置文件内容后再设置自启动
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td colspan="2" style="text-align:center;">
+                                                        <input class="button_gen" style="margin:5px;" onClick="save_autostart_config()" type="button" value="保存自启动设置" />
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
     <div id="footer"></div>
 </body>
-
 </html>

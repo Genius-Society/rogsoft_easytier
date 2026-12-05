@@ -1,177 +1,229 @@
 #!/bin/sh
-# 安装范围仅限本插件；升级保留 configs/easytier 和非敏感 dbus 配置。
-ET_ROOT=${ET_ROOT:-/koolshare}
-ET_RUN=${ET_RUN:-/tmp/easytier}
-# 软中心以 start-stop-daemon 后台执行本脚本，stdout 不可见；
-# 关键信息同时写入软件中心安装日志，失败时可在安装页面直接看到原因。
-INSTALL_LOG=/tmp/upload/soft_install_log.txt
-say() {
-	printf '%s\n' "$*"
-	{ printf '%s\n' "$*" >>"$INSTALL_LOG"; } 2>/dev/null || :
+
+
+# 模块基本信息
+MODULE="easytier"
+VERSION="1.0.0"
+
+# 路径定义
+KS_DIR="/koolshare"
+
+source $KS_DIR/scripts/base.sh
+alias echo_date='echo 【$(date +"%Y年%m月%d日 %H:%M:%S")】'
+BIN_DIR="$KS_DIR/bin"
+SCRIPT_DIR="$KS_DIR/scripts"
+WEB_DIR="$KS_DIR/webs"
+RES_DIR="$KS_DIR/res"
+INIT_DIR="$KS_DIR/init.d"
+CONFIG_DIR="$KS_DIR/configs"
+
+# 自动检测安装源目录：优先使用脚本自身所在目录，
+# 兼容软件中心离线安装（可能解压到 /tmp/ 下的任意路径）
+detect_source_dir() {
+    local script_dir="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+    if [ -f "$script_dir/install.sh" ] && [ -f "$script_dir/config.json.js" ]; then
+        echo "$script_dir"
+    elif [ -d "/tmp/easytier" ] && [ -f "/tmp/easytier/install.sh" ]; then
+        echo "/tmp/easytier"
+    elif [ -d "/tmp/$MODULE" ] && [ -f "/tmp/$MODULE/install.sh" ]; then
+        echo "/tmp/$MODULE"
+    else
+        # 最后尝试从环境变量或参数获取
+        echo "$script_dir"
+    fi
 }
-# 覆盖安装时旧服务的守护任务可能瞬态持锁；等待至多 60 秒而非立即失败。
-lock_wait() {
-	n=0
-	while ! flock -n "$1" 2>/dev/null; do
-		n=$((n + 1))
-		[ "$n" -lt 60 ] || return 1
-		sleep 1
-	done
-	return 0
+SOURCE_DIR="$(detect_source_dir)"
+export SOURCE_DIR
+
+# 设置互斥锁
+set_lock(){
+    exec 1000>"/tmp/easytier_install.lock"
+    flock -x 1000
 }
-[ -f "$ET_ROOT/scripts/base.sh" ] || {
-	say '未检测到 Koolshare 软件中心。'
-	exit 1
+
+unset_lock(){
+    flock -u 1000
+    exec 1000>&-
+    rm -f /tmp/easytier_install.lock
 }
-. "$ET_ROOT/scripts/base.sh"
-set -eu
-DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-case "$(uname -m)" in aarch64) ;; *)
-	say '需要 ARM64 内核（RT-AX86U HND 平台）。'
-	exit 1
-	;;
-esac
-# for tool in dbus nvram cru flock iptables ip base64 md5sum awk sed grep tr wc df du cut; do
-# 	command -v "$tool" >/dev/null 2>&1 || {
-# 		say "缺少固件工具：$tool"
-# 		exit 1
-# 	}
-# done
-(cd "$DIR" && md5sum -c md5sumS >/dev/null) || {
-	say '安装文件校验失败，请重新下载或重新构建安装包。'
-	exit 1
+
+check_arch(){
+    ARCH=$(uname -m)
+    case "$ARCH" in
+        aarch64|armv7l|armv6l)
+            echo_date "✅ 检测到支持的架构: $ARCH"
+            ;;
+        *)
+            echo_date "❌ 错误: 不支持的架构: $ARCH"
+            echo_date "仅支持 ARM64 (aarch64) 和 ARM32 (armv7l/armv6l)"
+            exit 1
+            ;;
+    esac
 }
-chmod 755 "$DIR/bin/easytier-core" "$DIR/bin/easytier-cli"
-"$DIR/bin/easytier-core" --version || {
-	say '核心无法在当前固件上运行。'
-	exit 1
+
+check_space(){
+    local available=$(df $KS_DIR | tail -1 | awk '{print $4}')
+    local required=5000
+    if [ "$available" -lt "$required" ]; then
+        echo_date "⚠️ 警告: 分区可用空间不足，可能导致安装失败！"
+    fi
 }
-"$DIR/bin/easytier-cli" --version || {
-	say 'CLI 无法在当前固件上运行。'
-	exit 1
+
+install_files(){
+    echo_date "开始复制文件..."
+    
+    # 1. 拷贝并重命名二进制核心
+    if [ "$ARCH" = "aarch64" ]; then
+        BIN_SRC="$SOURCE_DIR/bin/easytier-core_arm64"
+    else
+        BIN_SRC="$SOURCE_DIR/bin/easytier-core_arm32"
+    fi
+
+    if [ -f "$BIN_SRC" ]; then
+        cp -f "$BIN_SRC" $BIN_DIR/easytier-core
+        chmod 755 $BIN_DIR/easytier-core
+        echo_date "✓ 核心二进制文件复制成功"
+    else
+        echo_date "❌ 找不到核心文件: $BIN_SRC"
+        exit 1
+    fi
+    
+    # 2. 拷贝主控脚本
+    if [ -f "$SOURCE_DIR/scripts/easytier_config.sh" ]; then
+        cp -f "$SOURCE_DIR/scripts/easytier_config.sh" $SCRIPT_DIR/easytier_config.sh
+        chmod 755 $SCRIPT_DIR/easytier_config.sh
+        echo_date "✓ 主控脚本复制成功"
+    fi
+    
+    # 3. 拷贝 Web UI
+    if [ -f "$SOURCE_DIR/webs/Module_easytier.asp" ]; then
+        cp -f "$SOURCE_DIR/webs/Module_easytier.asp" $WEB_DIR/Module_easytier.asp
+        echo_date "✓ Web界面复制成功"
+    fi
+    
+    # 4. 拷贝图标与配置
+    if [ -f "$SOURCE_DIR/res/easytier.png" ]; then
+        cp -f "$SOURCE_DIR/res/easytier.png" $RES_DIR/icon-easytier.png
+    fi
+    if [ -f "$SOURCE_DIR/config.json.js" ]; then
+        cp -f "$SOURCE_DIR/config.json.js" $KS_DIR/
+    fi
+    
+    # 确保配置目录存在
+    mkdir -p $CONFIG_DIR
 }
-core_version=$("$DIR/bin/easytier-core" --version 2>/dev/null | awk 'NR==1 {print $NF}')
-case "$core_version" in '' | *[!0-9.]*) core_version=2.6.4 ;; esac
-available=$(df -Pk "$ET_ROOT" | awk 'END {print $4}')
-required=$(du -sk "$DIR" | awk '{print $1*2+2048}')
-[ "$available" -ge "$required" ] || {
-	say "JFFS 空间不足，需要约 ${required} KB 可用空间。"
-	exit 1
+
+create_uninstall_script(){
+    # 动态生成卸载脚本，注意清理我们在前后端用到的新 DBUS 变量和二进制文件
+    cat > $SCRIPT_DIR/uninstall_easytier.sh <<-EOF
+#!/bin/sh
+source ${KS_DIR}/scripts/base.sh
+
+echo_date "⏹️ 正在停止 EasyTier 服务..."
+sh ${KS_DIR}/scripts/easytier_config.sh stop >/dev/null 2>&1
+
+echo_date "🗑️ 正在清理文件..."
+rm -f ${KS_DIR}/bin/easytier-core
+rm -f ${KS_DIR}/webs/Module_easytier.asp
+rm -f ${KS_DIR}/res/icon-easytier.png
+rm -f ${KS_DIR}/scripts/easytier_config.sh
+rm -f ${KS_DIR}/init.d/S99easytier.sh
+rm -f ${KS_DIR}/init.d/N99easytier.sh
+rm -rf ${KS_DIR}/configs/easytier.conf
+
+echo_date "🧹 正在清理系统配置(dbus)..."
+# 清理软件中心注册信息
+dbus remove softcenter_module_easytier_version
+dbus remove softcenter_module_easytier_install
+dbus remove softcenter_module_easytier_name
+dbus remove softcenter_module_easytier_title
+dbus remove softcenter_module_easytier_description
+
+# 清理咱们优化后的专有配置
+dbus remove easytier_version
+dbus remove easytier_autostart
+dbus remove easytier_config_content
+dbus remove easytier_config_content_encoded
+
+# 兼容清理旧版残留
+dbus remove easytier_enable
+dbus remove easytier_ip
+dbus remove easytier_name
+dbus remove easytier_secret
+dbus remove easytier_peers
+
+rm -f ${KS_DIR}/scripts/uninstall_easytier.sh
+echo_date "✅ EasyTier 已彻底卸载！"
+EOF
+    chmod 755 $SCRIPT_DIR/uninstall_easytier.sh
 }
-umask 077
-mkdir -p "$ET_RUN"
-chmod 700 "$ET_RUN"
-exec 8>"$ET_RUN/install.lock"
-lock_wait 8 || {
-	say '已有安装任务正在执行，请稍后重试安装。'
-	exit 1
-}
-stage="$ET_ROOT/.easytier-install.$$"
-mkdir -p "$stage/new" "$stage/old"
-: >"$stage/touched"
-done_install=0
-service_stopped=0
-rollback() {
-	code=$?
-	trap - EXIT HUP INT TERM
-	if [ "$done_install" = 0 ]; then
-		while IFS= read -r rel; do
-			rm -f "$ET_ROOT/$rel"
-			if [ -f "$stage/old/$rel" ]; then mv -f "$stage/old/$rel" "$ET_ROOT/$rel"; fi
-		done <"$stage/touched"
-		say '安装未完成，已还原替换前的文件。'
-	fi
-	rm -rf "$stage"
-	flock -u 9 2>/dev/null || :
-	exec 9>&-
-	if [ "$done_install" = 0 ] && [ "$service_stopped" = 1 ] && [ -x "$ET_ROOT/scripts/easytier_config.sh" ]; then
-		"$ET_ROOT/scripts/easytier_config.sh" boot 8>&- || :
-	fi
-	exit "$code"
-}
-trap rollback EXIT
-trap 'exit 1' HUP INT TERM
-files='bin/easytier-core bin/easytier-cli scripts/easytier_config.sh scripts/easytier_lib.sh init.d/S99easytier.sh init.d/N99easytier.sh res/easytier.js res/icon-easytier.png webs/Module_easytier.asp easytier/version easytier/licenses/EasyTier-LICENSE easytier/licenses/THIRD_PARTY.md scripts/uninstall_easytier.sh'
-for rel in $files; do
-	case "$rel" in
-	easytier/version) source=version ;;
-	easytier/licenses/*) source="licenses/${rel##*/}" ;;
-	scripts/uninstall_easytier.sh) source=uninstall.sh ;;
-	*) source=$rel ;;
-	esac
-	mkdir -p "$stage/new/$(dirname "$rel")" "$stage/old/$(dirname "$rel")" "$ET_ROOT/$(dirname "$rel")"
-	cp "$DIR/$source" "$stage/new/$rel" || {
-		say "安装包内容不完整：$source"
-		exit 1
-	}
-	case "$rel" in bin/* | *.sh) chmod 755 "$stage/new/$rel" ;; *) chmod 644 "$stage/new/$rel" ;; esac
-done
-exec 9>"$ET_RUN/service.lock"
-lock_wait 9 || {
-	say '服务正在执行其他操作，请稍后重试安装。'
-	exit 1
-}
-if [ -f "$ET_ROOT/scripts/easytier_lib.sh" ]; then
-	if . "$ET_ROOT/scripts/easytier_lib.sh"; then
-		prepare || :
-		# 旧版本库的 iptables 清理在部分固件上会返回非零，set -e 下会静默中止安装；
-		# 放在条件上下文中执行，失败只提示，不阻断覆盖安装。
-		if ! stop_core; then
-			say '停止旧服务时出现错误，将在替换文件后重试。'
-		fi
-		service_stopped=1
-	else
-		say '旧版插件脚本异常，未停止旧服务。'
-	fi
+
+add_to_software_center(){
+    echo_date "写入软件中心配置..."
+    
+    # 注册软件中心信息
+    dbus set softcenter_module_easytier_version="$VERSION"
+    dbus set softcenter_module_easytier_install="1"
+    dbus set softcenter_module_easytier_name="easytier"
+    dbus set softcenter_module_easytier_title="EasyTier"
+    dbus set softcenter_module_easytier_description="简单、安全、去中心化的内网穿透 VPN"
+    dbus set easytier_version="$VERSION"
+    
+    # 默认自启动
+    [ -z "$(dbus get easytier_autostart)" ] && dbus set easytier_autostart="1"
+
+    # 生成开机自启脚本 S99 (修复原版无脑自启的 Bug)
+    cat > $INIT_DIR/S99easytier.sh <<-EOF
+#!/bin/sh
+source ${KS_DIR}/scripts/base.sh
+# 检查是否勾选了开机自启动
+if [ "\$(dbus get easytier_autostart)" = "1" ]; then
+    if [ -f ${KS_DIR}/scripts/easytier_config.sh ]; then
+        sh ${KS_DIR}/scripts/easytier_config.sh start
+    fi
 fi
-for rel in $files; do
-	printf '%s\n' "$rel" >>"$stage/touched"
-	if [ -f "$ET_ROOT/$rel" ]; then
-		mv -f "$ET_ROOT/$rel" "$stage/old/$rel" || {
-			say "无法备份旧文件：$rel"
-			exit 1
-		}
-	fi
-	mv -f "$stage/new/$rel" "$ET_ROOT/$rel" || {
-		say "无法替换安装文件：$rel"
-		exit 1
-	}
-done
-. "$ET_ROOT/scripts/easytier_lib.sh" || {
-	say '安装文件损坏：easytier_lib.sh 无法加载。'
-	exit 1
-}
-prepare || {
-	say '无法创建插件配置目录。'
-	exit 1
-}
-defaults || {
-	say '无法写入插件默认配置。'
-	exit 1
-}
-put version "$(cat "$DIR/version")" || {
-	say '无法写入插件版本。'
-	exit 1
-}
-{
-	put core_version "$core_version"
-	dbus set softcenter_module_easytier_install=1
-	dbus set softcenter_module_easytier_name=easytier
-	dbus set softcenter_module_easytier_title=EasyTier
-	dbus set 'softcenter_module_easytier_description=EasyTier 异地组网与子网代理'
-	dbus set "softcenter_module_easytier_version=$(cat "$DIR/version")"
-	dbus set softcenter_module_easytier_home_url=Module_easytier.asp
-} || {
-	say '软件中心登记失败（dbus）。'
-	exit 1
-}
-done_install=1
-flock -u 9
-exec 9>&-
-say 'EasyTier 插件安装完成。'
-if is_running; then
-	# 旧核心若因停止失败仍在运行，重启以切换到新二进制。
-	"$ET_ROOT/scripts/easytier_config.sh" restart 8>&- || say '文件已安装，服务重启失败，请在页面查看错误。'
-else
-	"$ET_ROOT/scripts/easytier_config.sh" boot 8>&- || say '文件已安装，服务尚未运行，请在页面查看错误。'
+EOF
+    chmod 755 $INIT_DIR/S99easytier.sh
+
+    # 生成关机停止脚本 N99
+    cat > $INIT_DIR/N99easytier.sh <<-EOF
+#!/bin/sh
+if [ -f ${KS_DIR}/scripts/easytier_config.sh ]; then
+    sh ${KS_DIR}/scripts/easytier_config.sh stop
 fi
+EOF
+    chmod 755 $INIT_DIR/N99easytier.sh
+}
+
+main(){
+    set_lock
+    echo_date "======================================================="
+    echo_date "开始安装 EasyTier v$VERSION ..."
+    echo_date "安装源目录: $SOURCE_DIR"
+
+    if [ ! -f "$SOURCE_DIR/install.sh" ]; then
+        echo_date "❌ 错误: 找不到安装源文件！"
+        unset_lock
+        exit 1
+    fi
+
+    check_arch
+    check_space
+    install_files
+    create_uninstall_script
+    add_to_software_center
+
+    # ===== 把这一段删除或注释掉，不要抢软件中心的活 =====
+    # if [ -d "$SOURCE_DIR" ] && [ "$SOURCE_DIR" != "/" ]; then
+    #     echo_date "清理临时安装文件..."
+    #     rm -rf "$SOURCE_DIR"
+    # fi
+
+    echo_date "✅ EasyTier 安装完成！"
+    echo_date "请访问 http://$(nvram get lan_ipaddr)/Module_easytier.asp 进行配置"
+    echo_date "======================================================="
+
+    unset_lock
+}
+
+main "$@"
