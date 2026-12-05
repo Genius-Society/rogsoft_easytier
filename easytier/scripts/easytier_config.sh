@@ -111,7 +111,7 @@ validate_config() {
 
 # 保存配置到文件
 save_config_to_file() {
-	echo_date "保存配置文件..."
+	# echo_date "保存配置文件..."
 	echo_date "保存配置文件..." >>$LOG_FILE
 	# 确保配置目录存在
 	mkdir -p "$(dirname "$CONFIG_FILE")" 2>/dev/null || true
@@ -253,7 +253,7 @@ stop_easytier() {
 save_config_to_dbus() {
 	echo_date "保存配置到dbus..."
 
-	if command -v dbus >/dev/null 2>&1; then
+	if type dbus >/dev/null 2>&1; then
 		dbus set easytier_autostart="$autostart" 2>/dev/null || true
 		dbus set easytier_config_content="$config_content" 2>/dev/null || true
 		# 也保存编码版本以防需要
@@ -281,7 +281,7 @@ save_autostart_config() {
 	echo_date "  自启动状态: $autostart"
 
 	# 保存到dbus
-	if command -v dbus >/dev/null 2>&1; then
+	if type dbus >/dev/null 2>&1; then
 		dbus set easytier_autostart="$autostart" 2>/dev/null || true
 		echo_date "✅ 自启动配置已保存到dbus"
 	else
@@ -355,7 +355,7 @@ get_config() {
 	config_content_val=""
 	version_val="1.2.0"
 
-	if command -v dbus >/dev/null 2>&1; then
+	if type dbus >/dev/null 2>&1; then
 		autostart_val=$(dbus get easytier_autostart 2>/dev/null || echo "")
 		config_content_val=$(dbus get easytier_config_content 2>/dev/null || echo "")
 		version_val=$(dbus get easytier_version 2>/dev/null || echo "1.2.0")
