@@ -9,7 +9,7 @@ alias echo_date='echo 【$(date +"%Y年%m月%d日 %H:%M:%S")】'
 DIR="/koolshare"
 INSTALL_DIR="/koolshare"
 CONFIG_DIR="/koolshare/configs"
-
+SOURCE_DIR="/tmp/easytier"
 # 软件中心要求的目录结构
 WEB_DIR="/koolshare/webs"
 RES_DIR="/koolshare/res"
@@ -48,7 +48,6 @@ install_files() {
 
 	# 确定源文件目录
 	# 软件中心解压到 /tmp/easytier，所以使用绝对路径
-	SOURCE_DIR="/tmp/easytier"
 	echo_date "源文件目录: $SOURCE_DIR"
 	echo_date "当前工作目录: $(pwd)"
 
@@ -70,10 +69,8 @@ install_files() {
 		cp -f "$SOURCE_DIR/scripts/easytier_config.sh" $INSTALL_DIR/scripts/
 		# 软件中心API需要脚本在/koolshare/scripts/目录
 		cp -f "$SOURCE_DIR/scripts/easytier_config.sh" /koolshare/scripts/easytier_config.sh
-		cp -rf $SOURCE_DIR/uninstall.sh /koolshare/scripts/uninstall_easytier.sh
 		chmod +x $INSTALL_DIR/scripts/*.sh
 		chmod +x /koolshare/scripts/easytier_config.sh
-		chmod +x /koolshare/scripts/uninstall_easytier.sh
 		echo_date "✓ 脚本文件复制成功"
 	else
 		echo_date "✗ 找不到脚本目录: $SOURCE_DIR/scripts/"
@@ -119,39 +116,7 @@ EOF
 
 # 创建卸载脚本
 create_uninstall_script() {
-	cat >$INSTALL_DIR/scripts/uninstall_easytier.sh <<'EOF'
-#!/bin/sh
-source /koolshare/scripts/base.sh
-
-# 停止服务
-/koolshare/scripts/easytier_config.sh stop
-
-# 删除文件
-rm -f /koolshare/configs/easytier.conf
-rm -f /koolshare/webs/Module_easytier.asp
-rm -f /koolshare/res/icon-easytier.png
-rm -f /koolshare/scripts/easytier_config.sh
-rm -f /koolshare/scripts/uninstall_easytier.sh
-
-# 删除计划任务
-cru d easytier_check
-
-# 删除dbus设置
-dbus remove softcenter_module_easytier_version
-dbus remove softcenter_module_easytier_install
-dbus remove softcenter_module_easytier_name
-dbus remove softcenter_module_easytier_title
-dbus remove softcenter_module_easytier_description
-dbus remove easytier_version
-dbus remove easytier_enable
-dbus remove easytier_ip
-dbus remove easytier_name
-dbus remove easytier_secret
-dbus remove easytier_peers
-
-# 完成
-echo_date "EasyTier 已卸载完成" >> /tmp/easytier_uninstall.log
-EOF
+	cp -rf $SOURCE_DIR/uninstall.sh $INSTALL_DIR/scripts/uninstall_easytier.sh
 	chmod +x $INSTALL_DIR/scripts/uninstall_easytier.sh
 }
 
