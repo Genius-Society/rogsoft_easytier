@@ -117,6 +117,12 @@
 			padding: 10px;
 			font-weight: bold;
 		}
+
+		#easytier_logs {
+			float: right;
+			width: fit-content !important;
+			line-height: normal;
+		}
 	</style>
 	<script type="text/javascript">
 		var dbus = {};
@@ -647,10 +653,11 @@
 												target="_blank"><em>EasyTier</em></a> 是一个简单、安全、去中心化的内网穿透 VPN 组网方案，使用
 											Rust 语言和 Tokio 框架实现。
 											<br />
-											<span><a type="button" href="https://github.com/EasyTier/EasyTier"
+											<span><a type="button"
+													href="https://github.com/Genius-Society/rogsoft_easytier"
 													target="_blank" class="ks_btn">项目地址</a></span>
 											<span><a type="button" class="ks_btn" href="javascript:void(0);"
-													onclick="get_log(1)" style="margin-left:5px;">插件日志</a></span>
+													style="margin-left:5px;">检查更新</a></span>
 										</div>
 										<div id="easytier_status_pannel">
 											<table width="100%" border="1" align="center" cellpadding="4"
@@ -664,6 +671,8 @@
 													<th>状态</th>
 													<td>
 														<span style="margin-left:4px" id="easytier_status_text"></span>
+														<span><a type="button" class="ks_btn" href="javascript:void(0);"
+																onclick="get_log(1)" id="easytier_logs">插件日志</a></span>
 													</td>
 												</tr>
 											</table>
