@@ -70,8 +70,8 @@ install_files() {
 		cp -f "$SOURCE_DIR/scripts/easytier_config.sh" $INSTALL_DIR/scripts/
 		# 软件中心API需要脚本在/koolshare/scripts/目录
 		cp -f "$SOURCE_DIR/scripts/easytier_config.sh" /koolshare/scripts/easytier_config.sh
+		cp -rf $SOURCE_DIR/uninstall.sh /koolshare/scripts/uninstall_easytier.sh
 		chmod +x $INSTALL_DIR/scripts/*.sh
-		# chmod +x $INSTALL_DIR/scripts/*.cgi
 		chmod +x /koolshare/scripts/easytier_config.sh
 		echo_date "✓ 脚本文件复制成功"
 	else
