@@ -16,7 +16,10 @@ PACKAGE_FILE="${DOWNLOAD_DIR}/easytier.tar.gz"
 API_URL="https://api.github.com/repos/Genius-Society/rogsoft_easytier/releases/latest"
 
 final_status="failed"
-trap 'printf "%s\n" "${final_status}" >"${UPDATE_STATUS_FILE}"' EXIT
+reinstalled="0"
+# 结束时把最终状态（success/failed）与是否发生过重装（1/0）写入状态文件，
+# 日志中不写结束标记；前端据此判断是否要自动刷新页面。
+trap 'printf "%s\n%s\n" "${final_status}" "${reinstalled}" >"${UPDATE_STATUS_FILE}"' EXIT
 
 echo_date "正在检查更新..."
 release_json="$(curl -fsSL -m 25 -A 'Mozilla/5.0' "${API_URL}" 2>/dev/null)"
@@ -64,20 +67,22 @@ fi
 
 download_ok=0
 echo_date "正在下载 ${latest_tag} 安装包..."
+# -# 输出进度条（写入日志，由前端逐行刷新展示；去掉 -s 以免进度被静音）。
 if [ -n "${proxy_arg}" ]; then
-	if curl -fsSL -m 600 ${proxy_arg} -o "${PACKAGE_FILE}" "${DOWNLOAD_URL}"; then
+	if curl -fL# -m 600 ${proxy_arg} -o "${PACKAGE_FILE}" "${DOWNLOAD_URL}"; then
 		download_ok=1
 	else
 		echo_date "经代理下载失败，尝试直连下载..."
 	fi
 fi
 if [ "${download_ok}" -ne 1 ]; then
-	if ! curl -fsSL -m 600 -o "${PACKAGE_FILE}" "${DOWNLOAD_URL}"; then
+	if ! curl -fL# -m 600 -o "${PACKAGE_FILE}" "${DOWNLOAD_URL}"; then
 		echo_date "下载失败，已取消更新"
 		rm -f "${PACKAGE_FILE}"
 		exit 1
 	fi
 fi
+echo_date "下载完成"
 
 local_md5="$(md5sum "${PACKAGE_FILE}" | awk '{print $1}')"
 if [ "${local_md5}" != "${latest_md5}" ]; then
@@ -93,5 +98,6 @@ if ! sh "${KSROOT}/scripts/ks_tar_install.sh"; then
 	echo_date "安装失败，已取消更新"
 	exit 1
 fi
+reinstalled="1"
 final_status="success"
 exit 0

@@ -226,14 +226,17 @@
     var text = body === undefined || body === null ? "" : String(body);
     var lines = text.split(/\r?\n/);
     var stateValue = "failed";
+    var updatedValue = "0";
     var logLines = [];
     var i;
     for (i = 0; i < lines.length; i += 1) {
-      var match = lines[i].match(/^STATE=(.*)$/);
-      if (match) stateValue = match[1];
+      var stateMatch = lines[i].match(/^STATE=(.*)$/);
+      var updatedMatch = lines[i].match(/^UPDATED=(.*)$/);
+      if (stateMatch) stateValue = stateMatch[1];
+      else if (updatedMatch) updatedValue = updatedMatch[1];
       else logLines.push(lines[i]);
     }
-    return { state: stateValue, log: logLines.join("\n") };
+    return { state: stateValue, updated: updatedValue, log: logLines.join("\n") };
   }
 
   function stopUpdatePolling() {
@@ -292,7 +295,16 @@
       stopUpdatePolling();
       setBusy(false);
       if (parsed.state === "success") {
-        showDialog("检查更新", updateDialogLog, true);
+        var finalText = updateDialogLog;
+        if (parsed.updated === "1") {
+          // 更新重装完成：展示最终日志并自动刷新页面，
+          // 让浏览器加载新版前端资源（easytier.js / Module_easytier.asp）。
+          finalText += "\n\n更新安装完成，页面将自动刷新...";
+          showDialog("检查更新", finalText, true);
+          window.setTimeout(function () { window.location.reload(); }, 2000);
+        } else {
+          showDialog("检查更新", finalText, true);
+        }
       } else {
         showDialog("检查更新失败", updateDialogLog || result.meta.MESSAGE);
       }
