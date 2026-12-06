@@ -1,181 +1,96 @@
 #!/bin/sh
 
-# EasyTier for koolcenter软件中心安装脚本
-# 适用于RT-BT86U - 修复版
+DIR="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
+KSROOT="${KSROOT:-/koolshare}"
+PID_FILE="${PID_FILE:-/var/run/easytier.pid}"
+. "${KSROOT}/scripts/base.sh"
+. "${DIR}/scripts/easytier_common.sh"
+TITLE="EasyTier 异地组网"
+DESCRIPTION="基于 EasyTier 的去中心化异地组网插件"
 
-source /koolshare/scripts/base.sh
-alias echo_date='echo 【$(date +"%Y年%m月%d日 %H:%M:%S")】'
-
-DIR="/koolshare"
-INSTALL_DIR="/koolshare"
-CONFIG_DIR="/koolshare/configs"
-SOURCE_DIR="/tmp/easytier"
-# 软件中心要求的目录结构
-WEB_DIR="/koolshare/webs"
-RES_DIR="/koolshare/res"
-
-# 设置权限
-set_lock() {
-	exec 1000>"/tmp/easytier_install.lock"
-	flock -x 1000
+metadata_value() {
+	sed -n "s/^$1=//p" "${DIR}/version" 2>/dev/null | head -n 1
 }
 
-unset_lock() {
-	flock -u 1000
-	exec 1000>&-
+fail() {
+	echo_date "安装失败：$*"
+	echo_date "请重新安装；若软件中心仍显示插件已安装，请先卸载后重新安装。"
+	exit 1
 }
 
-# 检查架构
-check_arch() {
-	if [ "$(uname -m)" != "aarch64" ]; then
-		echo_date "错误: 此插件仅支持ARM64架构 (RT-BT86U)"
-		exit 1
-	fi
+preflight() {
+	[ -d "${KSROOT}" ] || fail "未检测到 Softcenter"
+	for required_file in \
+		bin/easytier-core bin/easytier-cli \
+		scripts/easytier_common.sh scripts/easytier_config.sh \
+		scripts/easytier_event.sh scripts/easytier_service.sh \
+		scripts/easytier_status.sh webs/Module_easytier.asp \
+		res/easytier.js res/icon-easytier.png uninstall.sh version; do
+		[ -f "${DIR}/${required_file}" ] || fail "安装包缺少 ${required_file}"
+	done
+	[ -x "${DIR}/bin/easytier-core" ] || fail "easytier-core 不可执行"
+	[ -x "${DIR}/bin/easytier-cli" ] || fail "easytier-cli 不可执行"
+	[ -n "$(metadata_value PLUGIN_VERSION)" ] || fail "插件版本元数据无效"
+	[ -n "$(metadata_value CORE_VERSION)" ] || fail "核心版本元数据无效"
+	[ -n "$(metadata_value CORE_RELEASE_URL)" ] || fail "核心发布地址元数据无效"
+	binary_arch="$(metadata_value ARCH)"
+	machine="$(uname -m)"
+	case "${binary_arch}:${machine}" in
+		aarch64:aarch64|aarch64:arm64|arm:arm*|x86_64:x86_64|mips:mips*) ;;
+		*) fail "安装包架构 ${binary_arch} 与路由器架构 ${machine} 不匹配" ;;
+	esac
 }
 
-# 检查空间
-check_space() {
-	local available=$(df /koolshare | tail -1 | awk '{print $4}')
-	local required=5000
-	if [ "$available" -lt "$required" ]; then
-		echo_date "警告: 可用空间不足，建议至少5MB"
-	fi
-}
-
-# 安装文件
 install_files() {
-	echo_date "安装文件..."
+	echo_date "安装插件文件..."
+	mkdir -p "${KSROOT}/bin" "${KSROOT}/scripts" "${KSROOT}/webs" \
+		"${KSROOT}/res" "${KSROOT}/configs" "${KSROOT}/init.d" || fail "无法创建目录"
+	cp -f "${DIR}/bin/easytier-core" "${KSROOT}/bin/" || fail "无法安装 easytier-core"
+	cp -f "${DIR}/bin/easytier-cli" "${KSROOT}/bin/" || fail "无法安装 easytier-cli"
+	cp -f "${DIR}/scripts/"*.sh "${KSROOT}/scripts/" || fail "无法安装后端脚本"
+	cp -f "${DIR}/webs/Module_easytier.asp" "${KSROOT}/webs/" || fail "无法安装管理页面"
+	cp -f "${DIR}/res/"* "${KSROOT}/res/" || fail "无法安装页面资源"
+	cp -f "${DIR}/uninstall.sh" "${KSROOT}/scripts/uninstall_easytier.sh" || fail "无法安装卸载脚本"
 
-	# 确定源文件目录
-	# 软件中心解压到 /tmp/easytier，所以使用绝对路径
-	echo_date "源文件目录: $SOURCE_DIR"
-	echo_date "当前工作目录: $(pwd)"
-
-	# 列出源目录内容用于调试
-	echo_date "源目录内容:"
-	ls -la $SOURCE_DIR 2>&1
-
-	# 复制二进制
-	if [ -f "$SOURCE_DIR/bin/easytier-core" ]; then
-		cp -f "$SOURCE_DIR/bin/easytier-core" $INSTALL_DIR/bin/
-		chmod +x $INSTALL_DIR/bin/easytier-core
-		echo_date "✓ 二进制文件复制成功"
-	else
-		echo_date "✗ 找不到二进制文件: $SOURCE_DIR/bin/easytier-core"
-	fi
-
-	# 复制脚本
-	if [ -f "$SOURCE_DIR/scripts/easytier_config.sh" ]; then
-		cp -f "$SOURCE_DIR/scripts/easytier_config.sh" $INSTALL_DIR/scripts/
-		# 软件中心API需要脚本在/koolshare/scripts/目录
-		cp -f "$SOURCE_DIR/scripts/easytier_config.sh" /koolshare/scripts/easytier_config.sh
-		chmod +x $INSTALL_DIR/scripts/*.sh
-		chmod +x /koolshare/scripts/easytier_config.sh
-		echo_date "✓ 脚本文件复制成功"
-	else
-		echo_date "✗ 找不到脚本目录: $SOURCE_DIR/scripts/"
-	fi
-
-	# 复制Web界面
-	if [ -f "$SOURCE_DIR/webs/Module_easytier.asp" ]; then
-		cp -f "$SOURCE_DIR/webs/Module_easytier.asp" $WEB_DIR/Module_easytier.asp
-		echo_date "✓ Web界面复制成功"
-	else
-		echo_date "✗ 找不到Web界面: $SOURCE_DIR/webs/Module_easytier.asp"
-	fi
-
-	# 复制插件信息
-	if [ -f "$SOURCE_DIR/config.json.js" ]; then
-		cp -f "$SOURCE_DIR/config.json.js" $INSTALL_DIR/
-		echo_date "✓ 配置文件复制成功"
-	else
-		echo_date "✗ 找不到配置文件: $SOURCE_DIR/config.json.js"
-	fi
-
-	# 复制图标
-	if [ -f "$SOURCE_DIR/res/easytier.png" ]; then
-		cp -f "$SOURCE_DIR/res/easytier.png" $RES_DIR/icon-easytier.png
-		echo_date "✓ 图标文件复制成功"
-	else
-		echo_date "✗ 找不到图标文件: $SOURCE_DIR/res/easytier.png"
-	fi
-
-	# 创建默认配置
-	cat >$CONFIG_DIR/easytier.conf <<EOF
-ipv4=10.0.0.1
-network_name=my-network
-network_secret=change-me
-peers=
-enable=0
-EOF
-
-	chmod 600 $CONFIG_DIR/easytier.conf
+	chmod 755 "${KSROOT}/bin/easytier-core" "${KSROOT}/bin/easytier-cli" \
+		"${KSROOT}/scripts/easytier_"*.sh "${KSROOT}/scripts/uninstall_easytier.sh" || fail "无法设置插件文件权限"
+	chmod 600 "${KSROOT}/configs/easytier.toml" 2>/dev/null || true
+	ln -sf "${KSROOT}/scripts/easytier_event.sh" "${KSROOT}/init.d/S99easytier.sh" || fail "无法创建开机启动链接"
 }
 
-# 创建启动脚本 - 已由单独的文件提供，无需创建
+write_metadata() {
+	plugin_version="$(metadata_value PLUGIN_VERSION)"
+	core_version="$(metadata_value CORE_VERSION)"
+	core_version_compact="$(printf '%s' "${core_version}" | tr -d '.')"
+	release_version="${plugin_version}.${core_version_compact}"
+	sed -i "s/__EASYTIER_RELEASE_VERSION__/${release_version}/g" "${KSROOT}/webs/Module_easytier.asp" || fail "无法更新页面资源版本"
+	dbus set easytier_core_version="${core_version}" || fail "无法写入核心版本"
+	dbus set softcenter_module_easytier_version="${release_version}" || fail "无法写入软件中心版本"
+	dbus set softcenter_module_easytier_install="1" || fail "无法写入软件中心安装状态"
+	dbus set softcenter_module_easytier_name="easytier" || fail "无法写入软件中心名称"
+	dbus set softcenter_module_easytier_title="${TITLE}" || fail "无法写入软件中心标题"
+	dbus set softcenter_module_easytier_description="${DESCRIPTION}" || fail "无法写入软件中心描述"
+	if [ -z "$(dbus get easytier_autostart 2>/dev/null)" ]; then
+		dbus set easytier_autostart="0" || fail "无法初始化开机启动状态"
+	fi
 
-# 创建卸载脚本
-create_uninstall_script() {
-	cp -rf $SOURCE_DIR/uninstall.sh $INSTALL_DIR/scripts/uninstall_easytier.sh
-	chmod +x $INSTALL_DIR/scripts/uninstall_easytier.sh
+	for payload_key in $(dbus list easytier_payload_ 2>/dev/null | cut -d= -f1); do
+		dbus remove "${payload_key}" >/dev/null 2>&1 || true
+	done
 }
 
-# 添加到软件中心 - 关键修复部分
-add_to_software_center() {
-	echo_date "添加到软件中心..."
-
-	# 版本号
-	VERSION="1.2.1"
-
-	# 设置软件中心需要的dbus变量 - 这是关键！
-	dbus set softcenter_module_easytier_version="$VERSION"
-	dbus set softcenter_module_easytier_install="1"
-	dbus set softcenter_module_easytier_name="easytier"
-	dbus set softcenter_module_easytier_title="EasyTier"
-	dbus set softcenter_module_easytier_description="EasyTier 是一个简单、安全、去中心化的内网穿透 VPN 组网方案"
-	dbus set easytier_version="$VERSION"
-	dbus set easytier_enable=0
-	dbus set easytier_ip=""
-	dbus set easytier_name=""
-	dbus set easytier_secret=""
-	dbus set easytier_peers=""
-
-	# 创建软件中心启动脚本
-	cat >/koolshare/init.d/S99easytier.sh <<'EOF'
-#!/bin/sh
-source /koolshare/scripts/base.sh
-if [ -f /koolshare/scripts/easytier_config.sh ]; then
-    /koolshare/scripts/easytier_config.sh start
+preflight
+if ! acquire_lock_wait "${LOCK_WAIT_SECONDS}"; then
+	fail "插件操作未结束，请稍后重试"
 fi
-EOF
-	chmod +x /koolshare/init.d/S99easytier.sh
+trap 'release_lock' EXIT
+trap 'exit 1' HUP INT TERM
+echo_date "停止现有 EasyTier 服务..."
+force_stop_easytier || fail "无法停止现有 EasyTier 进程，已取消升级"
+install_files
+write_metadata
+release_lock
+trap - EXIT HUP INT TERM
 
-	# 创建软件中心停止脚本
-	cat >/koolshare/init.d/N99easytier.sh <<'EOF'
-#!/bin/sh
-source /koolshare/scripts/base.sh
-if [ -f /koolshare/scripts/easytier_config.sh ]; then
-    /koolshare/scripts/easytier_config.sh stop
-fi
-EOF
-	chmod +x /koolshare/init.d/N99easytier.sh
-}
-
-# 主安装流程
-main() {
-	set_lock
-	echo_date "开始安装EasyTier..."
-
-	check_arch
-	check_space
-	install_files
-	create_uninstall_script
-	add_to_software_center
-
-	echo_date "EasyTier 安装完成！"
-	echo_date "请访问 http://$(nvram get lan_ipaddr)/Module_easytier.asp 进行配置"
-
-	unset_lock
-}
-
-main "$@"
+echo_date "${TITLE} ${release_version} 安装完成"
+exit 0
