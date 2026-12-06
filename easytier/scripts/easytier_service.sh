@@ -5,16 +5,27 @@ KSROOT="${KSROOT:-/koolshare}"
 
 start_service() {
 	config_path="${1:-${CONFIG_FILE}}"
-	startup_deadline=$(( $(date +%s) + STARTUP_TIMEOUT_SECONDS ))
+	startup_deadline=$(($(date +%s) + STARTUP_TIMEOUT_SECONDS))
 	if get_easytier_pid >/dev/null 2>&1; then
 		core_rpc_is_ready && return 0
 		log_line "EasyTier process exists but its RPC portal is unavailable"
-		remaining_seconds=$(( startup_deadline - $(date +%s) ))
+		remaining_seconds=$((startup_deadline - $(date +%s)))
 		[ "${remaining_seconds}" -gt 0 ] || remaining_seconds=1
-		force_stop_easytier "${remaining_seconds}" || { write_service_state failed; return 1; }
+		force_stop_easytier "${remaining_seconds}" || {
+			write_service_state failed
+			return 1
+		}
 	fi
-	[ -x "${CORE_BIN}" ] || { log_line "EasyTier core does not exist or is not executable"; write_service_state failed; return 1; }
-	[ -s "${config_path}" ] || { log_line "EasyTier configuration is empty"; write_service_state failed; return 1; }
+	[ -x "${CORE_BIN}" ] || {
+		log_line "EasyTier core does not exist or is not executable"
+		write_service_state failed
+		return 1
+	}
+	[ -s "${config_path}" ] || {
+		log_line "EasyTier configuration is empty"
+		write_service_state failed
+		return 1
+	}
 
 	ensure_runtime_dirs || return 1
 	clear_core_log || return 1
@@ -75,7 +86,10 @@ with_lock() {
 }
 
 case "$1" in
-	start) with_lock start_service "${2:-${CONFIG_FILE}}" ;;
-	stop) with_lock stop_service ;;
-	*) printf 'Usage: %s {start|stop}\n' "$0" >&2; exit 2 ;;
+start) with_lock start_service "${2:-${CONFIG_FILE}}" ;;
+stop) with_lock stop_service ;;
+*)
+	printf 'Usage: %s {start|stop}\n' "$0" >&2
+	exit 2
+	;;
 esac

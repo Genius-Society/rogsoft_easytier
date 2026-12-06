@@ -10,8 +10,8 @@ if [ -n "${pid}" ]; then
 else
 	last_state="$(sed -n '1p' "${STATE_FILE}" 2>/dev/null)"
 	case "${last_state}" in
-		failed|running) state="failed" ;;
-		*) state="stopped" ;;
+	failed | running) state="failed" ;;
+	*) state="stopped" ;;
 	esac
 fi
 core_version="$(dbus get easytier_core_version 2>/dev/null)"
