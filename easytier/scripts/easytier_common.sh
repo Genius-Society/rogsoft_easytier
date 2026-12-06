@@ -10,6 +10,10 @@ PID_FILE="${PID_FILE:-/var/run/easytier.pid}"
 LOCK_DIR="${LOCK_DIR:-${RUNTIME_DIR}/service.lock}"
 CORE_LOG="${CORE_LOG:-${RUNTIME_DIR}/easytier.log}"
 SERVICE_LOG="${SERVICE_LOG:-${RUNTIME_DIR}/easytier-service.log}"
+# 更新日志必须放在 RUNTIME_DIR 之外：ks_tar_install.sh 安装时会先
+# rm -rf /tmp/easytier（与 RUNTIME_DIR 同名）再解压，若日志放在
+# /tmp/easytier 下会在更新中途被整体删除，导致日志丢失。
+UPDATE_LOG="${UPDATE_LOG:-/tmp/easytier-update.log}"
 STATE_FILE="${STATE_FILE:-${RUNTIME_DIR}/service.state}"
 MAX_CONFIG_BYTES="${MAX_CONFIG_BYTES:-262144}"
 MAX_SERVICE_LOG_BYTES="${MAX_SERVICE_LOG_BYTES:-1048576}"

@@ -20,7 +20,7 @@ fail() {
 
 preflight() {
 	[ -d "${KSROOT}" ] || fail "未检测到 Softcenter"
-	for required_file in bin/easytier-core bin/easytier-cli scripts/easytier_common.sh scripts/easytier_config.sh scripts/easytier_event.sh scripts/easytier_service.sh scripts/easytier_status.sh webs/Module_easytier.asp res/easytier.js res/icon-easytier.png uninstall.sh; do
+	for required_file in bin/easytier-core bin/easytier-cli scripts/easytier_common.sh scripts/easytier_config.sh scripts/easytier_event.sh scripts/easytier_service.sh scripts/easytier_status.sh scripts/easytier_update.sh webs/Module_easytier.asp res/easytier.js res/icon-easytier.png uninstall.sh; do
 		[ -f "${DIR}/${required_file}" ] || fail "安装包缺少 ${required_file}"
 	done
 	[ -x "${DIR}/bin/easytier-core" ] || fail "easytier-core 不可执行"
@@ -56,6 +56,11 @@ write_metadata() {
 		dbus set easytier_autostart="0" || fail "无法初始化开机启动状态"
 	fi
 
+	package_md5="$(md5sum /tmp/easytier.tar.gz 2>/dev/null | awk '{print $1}')"
+	if [ -n "${package_md5}" ]; then
+		dbus set easytier_md5="${package_md5}" >/dev/null 2>&1 || true
+	fi
+
 	for payload_key in $(dbus list easytier_payload_ 2>/dev/null | cut -d= -f1); do
 		dbus remove "${payload_key}" >/dev/null 2>&1 || true
 	done
@@ -67,12 +72,27 @@ if ! acquire_lock_wait "${LOCK_WAIT_SECONDS}"; then
 fi
 trap 'release_lock' EXIT
 trap 'exit 1' HUP INT TERM
+easytier_was_running=0
+if get_easytier_pid >/dev/null 2>&1; then
+	easytier_was_running=1
+fi
 echo_date "停止现有 EasyTier 服务..."
 force_stop_easytier || fail "无法停止现有 EasyTier 进程，已取消升级"
 install_files
 write_metadata
 release_lock
 trap - EXIT HUP INT TERM
+
+if [ "${easytier_was_running}" -eq 1 ]; then
+	echo_date "检测到安装前 EasyTier 正在运行，自动重新启动服务..."
+	if "${KSROOT}/scripts/easytier_service.sh" start; then
+		echo_date "EasyTier 已自动重新启动"
+	else
+		echo_date "警告：EasyTier 自动重启失败，请到插件页面手动启动"
+	fi
+else
+	echo_date "安装前 EasyTier 未在运行，保持停止状态"
+fi
 
 echo_date "${TITLE} ${core_version} 安装完成"
 exit 0

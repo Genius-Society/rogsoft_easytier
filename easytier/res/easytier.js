@@ -41,11 +41,11 @@
     return { meta: meta, body: body, raw: text };
   }
 
-  function request(method, params, fields, id, callback) {
+  function request(method, params, fields, id, callback, timeoutMs) {
     $.ajax({
       type: "POST",
       cache: false,
-      timeout: 10000,
+      timeout: timeoutMs || 10000,
       url: "/_api/",
       dataType: "json",
       data: JSON.stringify({
@@ -85,7 +85,8 @@
       [action],
       options.fields,
       options.id,
-      callback
+      callback,
+      options.timeout
     );
   }
 
@@ -217,6 +218,28 @@
     });
   }
 
+  function checkUpdate() {
+    // 与保存配置（applyConfig）相同的单请求模式：后端同步完成检查与更新后
+    // 一次性返回完整日志，这里直接弹窗展示，不依赖轮询与结束标记。
+    setBusy(true);
+    showDialog("检查更新", "正在检查更新，请稍候...", false);
+    api("check_update", { timeout: 720000 }, function (error, result) {
+      setBusy(false);
+      if (error) {
+        showDialog("检查更新失败", error.message);
+        return;
+      }
+      if (result.meta.RESULT !== "success") {
+        var failureBody = result.body || result.meta.MESSAGE || result.raw;
+        showDialog("检查更新失败", failureBody);
+        return;
+      }
+      var successBody = result.body || result.meta.MESSAGE || "完成";
+      showDialog("检查更新", successBody);
+      loadStatus();
+    });
+  }
+
   function switchView(name) {
     var views = document.querySelectorAll(".easytier-view");
     var tabs = document.querySelectorAll(".easytier-tab");
@@ -233,6 +256,7 @@
     el("easytier-apply-button").onclick = applyConfig;
     el("easytier-service-button").onclick = serviceAction;
     el("easytier-clear-log").onclick = clearLog;
+    el("easytier-update-button").onclick = checkUpdate;
     el("easytier-dialog-close").onclick = closeDialog;
 
     $(".easytier-tab").click(function () { switchView(this.getAttribute("data-view-target")); });

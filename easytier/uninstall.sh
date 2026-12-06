@@ -25,11 +25,13 @@ rm -f "${KSROOT}/res/icon-easytier.png" "${KSROOT}/res/easytier.js"
 rm -f "${KSROOT}/bin/easytier-core" "${KSROOT}/bin/easytier-cli"
 rm -f "${KSROOT}/scripts/easytier_config.sh" "${KSROOT}/scripts/easytier_service.sh"
 rm -f "${KSROOT}/scripts/easytier_status.sh" "${KSROOT}/scripts/easytier_common.sh"
-rm -f "${KSROOT}/scripts/easytier_event.sh"
+rm -f "${KSROOT}/scripts/easytier_event.sh" "${KSROOT}/scripts/easytier_update.sh"
 rm -f "${KSROOT}/webs/Module_easytier.asp" "${KSROOT}/scripts/uninstall_easytier.sh"
+rm -f /tmp/easytier-update.log
 
 dbus remove easytier_autostart >/dev/null 2>&1 || true
 dbus remove easytier_core_version >/dev/null 2>&1 || true
+dbus remove easytier_md5 >/dev/null 2>&1 || true
 
 for payload_key in $(dbus list easytier_payload_ 2>/dev/null | cut -d= -f1); do
 	dbus remove "${payload_key}" >/dev/null 2>&1 || true

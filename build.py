@@ -117,7 +117,20 @@ def pack(module_name: str):
     else:
         raise FileNotFoundError(f"生成中间产物 {intermediate} 出错!")
 
+    md5_hex = hashlib.md5()
+    with Path(output).open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            md5_hex.update(chunk)
+    md5_text = md5_hex.hexdigest()
+    with open(f"./{module_name}.md5", "w", encoding="utf-8") as f:
+        f.write(md5_text + "\n")
+
     print(f"打包完成, 输出 {output}")
+    print(f"发布包 MD5: {md5_text}")
+    print("发布 Release 时请把该 MD5 写入 Release 描述中（32 位十六进制字符串），")
+    print(
+        "插件网页端“检查更新”以该 MD5 为唯一更新判据，并在下载后用其校验安装包完整性。"
+    )
     return f"./{output}"
 
 
