@@ -176,80 +176,54 @@ clear_log() {
 	respond "$(write_result success LOG_CLEARED 'Log cleared')"
 }
 
-update_respond() {
-	update_status="$1"
-	log_body="$(tail -n 200 "${UPDATE_LOG}" 2>/dev/null)"
-	[ -n "${log_body}" ] || log_body="（更新过程未产生日志输出）"
-	if [ "${update_status}" -eq 0 ]; then
-		respond "$(write_result success UPDATE_DONE 'Update finished')
-
-${log_body}"
-	else
-		respond "$(write_result failed UPDATE_FAILED 'Update failed')
-
-${log_body}"
+update_state() {
+	# 读取后台更新进程状态：running/success/failed。
+	# 状态文件缺失视为失败；若标记 running 但对应进程已死，同样视为失败。
+	update_state_value="failed"
+	if [ -f "${UPDATE_STATUS_FILE}" ]; then
+		update_state_value="$(sed -n '1p' "${UPDATE_STATUS_FILE}")"
 	fi
+	if [ "${update_state_value}" = "running" ]; then
+		update_pid="$(sed -n '2p' "${UPDATE_STATUS_FILE}" 2>/dev/null)"
+		case "${update_pid}" in
+		'' | *[!0-9]*) ;;
+		*) kill -0 "${update_pid}" 2>/dev/null || update_state_value="failed" ;;
+		esac
+	fi
+	printf '%s\n' "${update_state_value}"
 }
 
 check_update() {
-	# 参考 applyConfig/save_config 的单请求模式：整个检查（及可能的更新）
-	# 同步完成后一次性应答，响应正文即完整日志，前端直接弹窗展示，
-	# 不依赖轮询与结束标记。
+	# 非阻塞式：真正的"检查+下载+安装"由后台进程 easytier_update.sh 执行，
+	# 其输出逐行追加到 UPDATE_LOG；本动作立即应答，前端轮询 get_update_log
+	# 增量刷新弹窗，直到状态文件变为 success/failed。
 	# 更新判据仅使用发布包 MD5：与已安装发布包的 MD5 不一致即自动更新。
 	ensure_runtime_dirs || {
 		respond "$(write_result failed RUNTIME_UNAVAILABLE 'Runtime directory is unavailable')"
 		return
 	}
+	if [ -f "${UPDATE_STATUS_FILE}" ] && [ "$(update_state)" = "running" ]; then
+		respond "$(write_result failed UPDATE_BUSY '更新正在进行中，请稍候')"
+		return
+	fi
 	: >"${UPDATE_LOG}" 2>/dev/null
-	echo_date "正在检查更新..." >>"${UPDATE_LOG}"
-
-	release_json="$(curl -fsSL -m 25 -A 'Mozilla/5.0' 'https://api.github.com/repos/Genius-Society/rogsoft_easytier/releases/latest' 2>/dev/null)"
-	if [ -z "${release_json}" ]; then
-		echo_date "获取最新发布信息失败，请检查路由器网络后重试" >>"${UPDATE_LOG}"
-		update_respond 1
-		return 1
-	fi
-
-	latest_tag="$(printf '%s' "${release_json}" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-	latest_md5="$(printf '%s' "${release_json}" | sed -n 's/.*"body"[[:space:]]*:[[:space:]]*"[^"]*\([0-9a-fA-F]\{32\}\)[^"]*".*/\1/p' | tr 'A-Z' 'a-z')"
-	if [ -z "${latest_tag}" ]; then
-		echo_date "无法解析发布信息，已取消更新" >>"${UPDATE_LOG}"
-		update_respond 1
-		return 1
-	fi
-	if [ -z "${latest_md5}" ]; then
-		echo_date "发布信息未提供 MD5，无法判断是否更新，已取消" >>"${UPDATE_LOG}"
-		update_respond 1
-		return 1
-	fi
-
-	current_md5="$(dbus get easytier_md5 2>/dev/null | tr 'A-Z' 'a-z')"
-	need_update=0
-	if [ -z "${current_md5}" ]; then
-		echo_date "未找到已安装发布包的 MD5 记录，将重新安装线上发布包" >>"${UPDATE_LOG}"
-		need_update=1
-	elif [ "${latest_md5}" != "${current_md5}" ]; then
-		need_update=1
-	fi
-
-	if [ "${need_update}" -eq 0 ]; then
-		echo_date "发布包 MD5 与已安装包一致，无需更新" >>"${UPDATE_LOG}"
-		update_respond 0
-		return 0
-	fi
-
-	echo_date "发布包 MD5 与已安装包不一致，开始自动更新..." >>"${UPDATE_LOG}"
-	sh "${KSROOT}/scripts/easytier_update.sh" "${latest_tag}" "${latest_md5}" >>"${UPDATE_LOG}" 2>&1
-	child_status=$?
-	update_respond "${child_status}"
-	return "${child_status}"
+	printf 'running\n' >"${UPDATE_STATUS_FILE}"
+	nohup sh "${KSROOT}/scripts/easytier_update.sh" >>"${UPDATE_LOG}" 2>&1 &
+	update_pid=$!
+	printf '%s\n' "${update_pid}" >>"${UPDATE_STATUS_FILE}"
+	respond "$(write_result success UPDATE_STARTED 'Update check started')"
 }
 
 get_update_log() {
 	ensure_runtime_dirs 2>/dev/null
+	# 过滤安装脚本输出的分隔线（====）与 koolshare 完成标记 XU6J03M6，
+	# 不展示在更新日志弹窗中。
+	log_body="$(tail -n 200 "${UPDATE_LOG}" 2>/dev/null | sed -e '/^[[:space:]]*=\{2,\}[[:space:]]*$/d' -e '/XU6J03M6/d')"
+	[ -n "${log_body}" ] || log_body="（更新过程未产生日志输出）"
 	respond "$(write_result success LOG_LOADED 'Update log loaded')
 
-$(tail -n 200 "${UPDATE_LOG}" 2>/dev/null)"
+STATE=$(update_state)
+${log_body}"
 }
 
 case "${ACTION}" in

@@ -14,6 +14,8 @@ SERVICE_LOG="${SERVICE_LOG:-${RUNTIME_DIR}/easytier-service.log}"
 # rm -rf /tmp/easytier（与 RUNTIME_DIR 同名）再解压，若日志放在
 # /tmp/easytier 下会在更新中途被整体删除，导致日志丢失。
 UPDATE_LOG="${UPDATE_LOG:-/tmp/easytier-update.log}"
+# 后台更新进程的结束状态：running/success/failed。
+UPDATE_STATUS_FILE="${UPDATE_STATUS_FILE:-/tmp/easytier-update.status}"
 STATE_FILE="${STATE_FILE:-${RUNTIME_DIR}/service.state}"
 MAX_CONFIG_BYTES="${MAX_CONFIG_BYTES:-262144}"
 MAX_SERVICE_LOG_BYTES="${MAX_SERVICE_LOG_BYTES:-1048576}"

@@ -1,27 +1,58 @@
 #!/bin/sh
 
-# EasyTier 插件自动更新脚本
-# 由 easytier_config.sh 的 check_update 动作同步调用：
-# 下载新版本发布包 -> 校验 MD5 -> 交由 ks_tar_install.sh 安装。
+# EasyTier 插件自动更新脚本（由 check_update 以后台独立进程启动）
+# 完整流程：检查 GitHub 最新发布 -> 仅按发布包 MD5 判断 -> 下载 -> 校验 -> 安装。
+# 输出由启动方逐行追加到 UPDATE_LOG，前端轮询 get_update_log 增量展示；
+# 结束时把最终状态（success/failed）写入 UPDATE_STATUS_FILE，日志中不写结束标记。
 # 安装包内的 install.sh 负责"热更新"：安装前若服务在运行，安装完成后自动拉起。
-# 输出全部写入调用方指定的日志文件，退出码 0 表示成功。
-# 用法: easytier_update.sh <tag_name> [md5]
 
 KSROOT="${KSROOT:-/koolshare}"
 . "${KSROOT}/scripts/base.sh"
 
+UPDATE_LOG="${UPDATE_LOG:-/tmp/easytier-update.log}"
+UPDATE_STATUS_FILE="${UPDATE_STATUS_FILE:-/tmp/easytier-update.status}"
 DOWNLOAD_DIR="/tmp/upload"
 PACKAGE_FILE="${DOWNLOAD_DIR}/easytier.tar.gz"
-TAG="$1"
-EXPECTED_MD5="$(printf '%s' "$2" | tr 'A-Z' 'a-z')"
-DOWNLOAD_URL=""
+API_URL="https://api.github.com/repos/Genius-Society/rogsoft_easytier/releases/latest"
 
-[ -n "${TAG}" ] || {
-	echo_date "更新失败：缺少版本号"
+final_status="failed"
+trap 'printf "%s\n" "${final_status}" >"${UPDATE_STATUS_FILE}"' EXIT
+
+echo_date "正在检查更新..."
+release_json="$(curl -fsSL -m 25 -A 'Mozilla/5.0' "${API_URL}" 2>/dev/null)"
+if [ -z "${release_json}" ]; then
+	echo_date "获取最新发布信息失败，请检查路由器网络后重试"
 	exit 1
-}
-DOWNLOAD_URL="https://github.com/Genius-Society/rogsoft_easytier/releases/download/${TAG}/easytier.tar.gz"
+fi
 
+latest_tag="$(printf '%s' "${release_json}" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+latest_md5="$(printf '%s' "${release_json}" | sed -n 's/.*"body"[[:space:]]*:[[:space:]]*"[^"]*\([0-9a-fA-F]\{32\}\)[^"]*".*/\1/p' | tr 'A-Z' 'a-z')"
+if [ -z "${latest_tag}" ]; then
+	echo_date "无法解析发布信息，已取消更新"
+	exit 1
+fi
+if [ -z "${latest_md5}" ]; then
+	echo_date "发布信息未提供 MD5，无法判断是否更新，已取消"
+	exit 1
+fi
+
+current_md5="$(dbus get easytier_md5 2>/dev/null | tr 'A-Z' 'a-z')"
+need_update=0
+if [ -z "${current_md5}" ]; then
+	echo_date "未找到已安装发布包的 MD5 记录，将重新安装线上发布包"
+	need_update=1
+elif [ "${latest_md5}" != "${current_md5}" ]; then
+	need_update=1
+fi
+
+if [ "${need_update}" -eq 0 ]; then
+	echo_date "发布包 MD5 与已安装包一致，无需更新"
+	final_status="success"
+	exit 0
+fi
+
+echo_date "发布包 MD5 与已安装包不一致，开始自动更新..."
+DOWNLOAD_URL="https://github.com/Genius-Society/rogsoft_easytier/releases/download/${latest_tag}/easytier.tar.gz"
 mkdir -p "${DOWNLOAD_DIR}"
 
 proxy_arg=""
@@ -32,7 +63,7 @@ elif [ "$(dbus get ss_basic_enable 2>/dev/null)" = "1" ]; then
 fi
 
 download_ok=0
-echo_date "正在下载 ${TAG} 安装包..."
+echo_date "正在下载 ${latest_tag} 安装包..."
 if [ -n "${proxy_arg}" ]; then
 	if curl -fsSL -m 600 ${proxy_arg} -o "${PACKAGE_FILE}" "${DOWNLOAD_URL}"; then
 		download_ok=1
@@ -48,23 +79,19 @@ if [ "${download_ok}" -ne 1 ]; then
 	fi
 fi
 
-if [ -n "${EXPECTED_MD5}" ]; then
-	local_md5="$(md5sum "${PACKAGE_FILE}" | awk '{print $1}')"
-	if [ "${local_md5}" != "${EXPECTED_MD5}" ]; then
-		echo_date "MD5 校验失败（期望 ${EXPECTED_MD5}，实际 ${local_md5}），已取消更新"
-		rm -f "${PACKAGE_FILE}"
-		exit 1
-	fi
-	echo_date "MD5 校验通过"
-else
-	echo_date "发布信息未提供 MD5，跳过校验"
+local_md5="$(md5sum "${PACKAGE_FILE}" | awk '{print $1}')"
+if [ "${local_md5}" != "${latest_md5}" ]; then
+	echo_date "MD5 校验失败（期望 ${latest_md5}，实际 ${local_md5}），已取消更新"
+	rm -f "${PACKAGE_FILE}"
+	exit 1
 fi
+echo_date "MD5 校验通过"
 
-echo_date "开始安装 ${TAG} ..."
+echo_date "开始安装 ${latest_tag} ..."
 dbus set soft_name="easytier.tar.gz"
 if ! sh "${KSROOT}/scripts/ks_tar_install.sh"; then
 	echo_date "安装失败，已取消更新"
 	exit 1
 fi
-echo_date "更新流程结束"
+final_status="success"
 exit 0

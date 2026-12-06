@@ -27,7 +27,7 @@ rm -f "${KSROOT}/scripts/easytier_config.sh" "${KSROOT}/scripts/easytier_service
 rm -f "${KSROOT}/scripts/easytier_status.sh" "${KSROOT}/scripts/easytier_common.sh"
 rm -f "${KSROOT}/scripts/easytier_event.sh" "${KSROOT}/scripts/easytier_update.sh"
 rm -f "${KSROOT}/webs/Module_easytier.asp" "${KSROOT}/scripts/uninstall_easytier.sh"
-rm -f /tmp/easytier-update.log
+rm -f /tmp/easytier-update.log /tmp/easytier-update.status
 
 dbus remove easytier_autostart >/dev/null 2>&1 || true
 dbus remove easytier_core_version >/dev/null 2>&1 || true
@@ -49,3 +49,11 @@ fi
 
 [ "${lock_acquired}" -eq 0 ] || release_lock
 rm -rf "${RUNTIME_DIR}"
+
+echo_date "正在删除插件资源文件..."
+find ${KSROOT}/ -name '*easytier*' -print0 | xargs -0 rm -rf
+echo_date "清理dbus缓存..."
+for key in $(dbus listall | grep '*easytier_*' | cut -d '=' -f1); do
+	dbus remove "$key"
+done
+echo_date "已成功移除插件... Bye~Bye~"
