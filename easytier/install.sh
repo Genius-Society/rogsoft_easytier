@@ -5,7 +5,7 @@ KSROOT="${KSROOT:-/koolshare}"
 PID_FILE="${PID_FILE:-/var/run/easytier.pid}"
 . "${KSROOT}/scripts/base.sh"
 . "${DIR}/scripts/easytier_common.sh"
-TITLE="EasyTier 异地组网"
+TITLE="EasyTier"
 DESCRIPTION="基于 EasyTier 的去中心化异地组网插件"
 
 metadata_value() {
