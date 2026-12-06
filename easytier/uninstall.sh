@@ -51,7 +51,7 @@ fi
 rm -rf "${RUNTIME_DIR}"
 
 echo_date "正在删除插件资源文件..."
-find ${KSROOT}/ -name '*easytier*' -print0 | xargs -0 rm -rf
+find ${KSROOT}/ /tmp/ /var/run/ -name '*easytier*' -print0 | xargs -0 rm -rf
 echo_date "清理dbus缓存..."
 for key in $(dbus listall | grep '*easytier_*' | cut -d '=' -f1); do
 	dbus remove "$key"
