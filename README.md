@@ -17,14 +17,9 @@
 - 固定版本下载并校验 GitHub Release SHA-256 digest
 
 ## 界面预览
-### 配置管理
-![EasyTier 配置管理](https://github.com/drafens/koolshare-easytier/raw/main/docs/images/config.png)
-
-### 网络状态
-![EasyTier Peer 状态](https://github.com/drafens/koolshare-easytier/raw/main/docs/images/network.png)
-
-### 运行日志
-![EasyTier 运行日志](https://github.com/drafens/koolshare-easytier/raw/main/docs/images/logs.png)
+|                                      配置管理                                      |                                      网络状态                                       |                                     运行日志                                     |
+| :--------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------: | :------------------------------------------------------------------------------: |
+| ![](https://github.com/drafens/koolshare-easytier/raw/main/docs/images/config.png) | ![](https://github.com/drafens/koolshare-easytier/raw/main/docs/images/network.png) | ![](https://github.com/drafens/koolshare-easytier/raw/main/docs/images/logs.png) |
 
 ## TOML 配置示例
 以下配置用于展示常见的路由器组网方式。请按实际网络修改网络名称、密钥、Peer 地址和代理网段：
