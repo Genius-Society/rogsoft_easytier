@@ -89,7 +89,7 @@ default_protocol = "wg"
 python build.py
 ```
 
-构建会检查版本元数据、二进制 ELF 架构，并生成商店所需 MD5 和额外的 SHA-256。
+构建会检查版本元数据、二进制 ELF 架构，并生成商店所需 MD5。
 
 ## 路由器路径
 - 配置：`/koolshare/configs/easytier.toml`
