@@ -45,13 +45,9 @@ install_files() {
 }
 
 write_metadata() {
-	plugin_version="$(metadata_value PLUGIN_VERSION)"
-	core_version="$(metadata_value CORE_VERSION)"
-	core_version_compact="$(printf '%s' "${core_version}" | tr -d '.')"
-	release_version="${plugin_version}.${core_version_compact}"
-	sed -i "s/__EASYTIER_RELEASE_VERSION__/${release_version}/g" "${KSROOT}/webs/Module_easytier.asp" || fail "无法更新页面资源版本"
+	core_version="$(xargs <${DIR}/version)"
 	dbus set easytier_core_version="${core_version}" || fail "无法写入核心版本"
-	dbus set softcenter_module_easytier_version="${release_version}" || fail "无法写入软件中心版本"
+	dbus set softcenter_module_easytier_version="${core_version}" || fail "无法写入软件中心版本"
 	dbus set softcenter_module_easytier_install="1" || fail "无法写入软件中心安装状态"
 	dbus set softcenter_module_easytier_name="easytier" || fail "无法写入软件中心名称"
 	dbus set softcenter_module_easytier_title="${TITLE}" || fail "无法写入软件中心标题"
@@ -78,5 +74,5 @@ write_metadata
 release_lock
 trap - EXIT HUP INT TERM
 
-echo_date "${TITLE} ${release_version} 安装完成"
+echo_date "${TITLE} ${core_version} 安装完成"
 exit 0

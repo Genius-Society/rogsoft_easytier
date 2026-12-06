@@ -46,8 +46,8 @@ acquire_lock() {
 
 	lock_pid="$(sed -n '1p' "${LOCK_DIR}/pid" 2>/dev/null)"
 	case "${lock_pid}" in
-		''|*[!0-9]*) ;;
-		*) kill -0 "${lock_pid}" 2>/dev/null && return 1 ;;
+	'' | *[!0-9]*) ;;
+	*) kill -0 "${lock_pid}" 2>/dev/null && return 1 ;;
 	esac
 	rm -rf "${LOCK_DIR}" 2>/dev/null || return 1
 	mkdir "${LOCK_DIR}" 2>/dev/null || return 1
@@ -56,7 +56,7 @@ acquire_lock() {
 
 acquire_lock_wait() {
 	wait_seconds="${1:-${LOCK_WAIT_SECONDS}}"
-	wait_deadline=$(( $(date +%s) + wait_seconds ))
+	wait_deadline=$(($(date +%s) + wait_seconds))
 	while ! acquire_lock; do
 		[ "$(date +%s)" -ge "${wait_deadline}" ] && return 1
 		sleep 1
@@ -72,7 +72,7 @@ release_lock() {
 read_pid() {
 	pid="$(sed -n '1p' "${PID_FILE}" 2>/dev/null)"
 	case "${pid}" in
-		''|*[!0-9]*) return 1 ;;
+	'' | *[!0-9]*) return 1 ;;
 	esac
 	printf '%s\n' "${pid}"
 }
@@ -80,13 +80,13 @@ read_pid() {
 is_easytier_pid() {
 	check_pid="$1"
 	case "${check_pid}" in
-		''|*[!0-9]*) return 1 ;;
+	'' | *[!0-9]*) return 1 ;;
 	esac
 	kill -0 "${check_pid}" 2>/dev/null || return 1
 	check_exe="$(readlink "/proc/${check_pid}/exe" 2>/dev/null)"
 	check_exe="${check_exe% (deleted)}"
 	case "${check_exe##*/}" in
-		easytier-core) return 0 ;;
+	easytier-core) return 0 ;;
 	esac
 	return 1
 }
@@ -125,7 +125,7 @@ run_with_timeout() {
 	rm -f "${output_file}"
 	"$@" >"${output_file}" 2>&1 &
 	command_pid=$!
-	command_deadline=$(( $(date +%s) + timeout_seconds ))
+	command_deadline=$(($(date +%s) + timeout_seconds))
 	command_timed_out=0
 	while ! process_has_exited "${command_pid}"; do
 		if [ "$(date +%s)" -ge "${command_deadline}" ]; then
@@ -161,11 +161,14 @@ core_rpc_is_ready() {
 force_stop_easytier() {
 	stop_seconds="${1:-${STOP_WAIT_SECONDS}}"
 	et_running_pids="$(list_easytier_pids)"
-	[ -n "${et_running_pids}" ] || { rm -f "${PID_FILE}"; return 0; }
+	[ -n "${et_running_pids}" ] || {
+		rm -f "${PID_FILE}"
+		return 0
+	}
 	for et_running_pid in ${et_running_pids}; do
 		kill "${et_running_pid}" 2>/dev/null || true
 	done
-	stop_deadline=$(( $(date +%s) + stop_seconds ))
+	stop_deadline=$(($(date +%s) + stop_seconds))
 	while [ -n "$(list_easytier_pids)" ] && [ "$(date +%s)" -lt "${stop_deadline}" ]; do
 		sleep 1
 	done

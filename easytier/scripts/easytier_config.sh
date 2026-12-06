@@ -31,7 +31,10 @@ save_config() {
 	payload_b64="$(dbus get "${payload_key}" 2>/dev/null)"
 	dbus remove "${payload_key}" >/dev/null 2>&1 || true
 
-	[ -n "${payload_b64}" ] || { respond "$(write_result failed CONFIG_EMPTY 'Configuration is empty')"; return; }
+	[ -n "${payload_b64}" ] || {
+		respond "$(write_result failed CONFIG_EMPTY 'Configuration is empty')"
+		return
+	}
 	if ! acquire_lock; then
 		respond "$(write_result failed BUSY 'Another operation is in progress')"
 		return
@@ -56,7 +59,7 @@ save_config() {
 		respond "$(write_result failed CONFIG_PERMISSION_FAILED 'Configuration permissions could not be set')"
 		return
 	fi
-	check_deadline=$(( $(date +%s) + COMMAND_TIMEOUT_SECONDS ))
+	check_deadline=$(($(date +%s) + COMMAND_TIMEOUT_SECONDS))
 	check_output_file="${RUNTIME_DIR}/config-check.$$"
 	run_with_timeout "${COMMAND_TIMEOUT_SECONDS}" "${check_output_file}" \
 		"${CORE_BIN}" -c "${candidate}" --check-config
@@ -73,7 +76,7 @@ save_config() {
 		# command can fail without writing the parser error to stderr. The normal
 		# path initializes an error-only logger and uses an ephemeral local RPC port.
 		if [ -z "${check_output}" ]; then
-			remaining_seconds=$(( check_deadline - $(date +%s) ))
+			remaining_seconds=$((check_deadline - $(date +%s)))
 			if [ "${remaining_seconds}" -gt 0 ]; then
 				diagnostic_output_file="${RUNTIME_DIR}/config-diagnostic.$$"
 				run_with_timeout "${remaining_seconds}" "${diagnostic_output_file}" \
@@ -135,7 +138,10 @@ cli_action() {
 		respond "$(write_result failed SERVICE_STOPPED 'EasyTier is not running')"
 		return
 	fi
-	ensure_runtime_dirs || { respond "$(write_result failed RUNTIME_UNAVAILABLE 'Runtime directory is unavailable')"; return; }
+	ensure_runtime_dirs || {
+		respond "$(write_result failed RUNTIME_UNAVAILABLE 'Runtime directory is unavailable')"
+		return
+	}
 	cli_output_file="${RUNTIME_DIR}/cli-${cli_command}.$$"
 	run_with_timeout "${COMMAND_TIMEOUT_SECONDS}" "${cli_output_file}" "${CLI_BIN}" "${cli_command}"
 	ret=$?
@@ -163,23 +169,26 @@ clear_log() {
 	fi
 	trap 'release_lock' EXIT
 	trap 'exit 1' HUP INT TERM
-	clear_core_log || { respond "$(write_result failed LOG_CLEAR_FAILED 'Log could not be cleared')"; return; }
+	clear_core_log || {
+		respond "$(write_result failed LOG_CLEAR_FAILED 'Log could not be cleared')"
+		return
+	}
 	respond "$(write_result success LOG_CLEARED 'Log cleared')"
 }
 
 case "${ACTION}" in
-	get_config) get_config ;;
-	save_config) save_config ;;
-	start) start_action ;;
-	stop) stop_action ;;
-	get_node) cli_action node ;;
-	get_peers) cli_action peer ;;
-	get_routes) cli_action route ;;
-	clear_log) clear_log ;;
-	get_log)
-		respond "$(write_result success LOG_LOADED 'Log loaded')
+get_config) get_config ;;
+save_config) save_config ;;
+start) start_action ;;
+stop) stop_action ;;
+get_node) cli_action node ;;
+get_peers) cli_action peer ;;
+get_routes) cli_action route ;;
+clear_log) clear_log ;;
+get_log)
+	respond "$(write_result success LOG_LOADED 'Log loaded')
 
 $(tail_core_log 200 2>/dev/null)"
-		;;
-	*) respond "$(write_result failed UNKNOWN_ACTION 'Unknown action')" ;;
+	;;
+*) respond "$(write_result failed UNKNOWN_ACTION 'Unknown action')" ;;
 esac
