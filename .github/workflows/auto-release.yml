@@ -86,5 +86,5 @@ jobs:
           wget --header="Authorization: token $GIT_TOKEN" $BASE_URL/release.py
           python ./release.py --ver "$VERSION" --token "$GIT_TOKEN"
           mkdir v"$VERSION"
-          mv cloudreve.tar.gz ./v"$VERSION"
-          sshpass -p "$SF_PASS" rsync -avz -e "ssh -o StrictHostKeyChecking=no" LICENSE README.md v"$VERSION" genius-society@frs.sourceforge.net:/home/frs/project/rogsoft-cloudreve/
+          mv easytier.tar.gz ./v"$VERSION"
+          sshpass -p "$SF_PASS" rsync -avz -e "ssh -o StrictHostKeyChecking=no" LICENSE README.md v"$VERSION" genius-society@frs.sourceforge.net:/home/frs/project/rogsoft-easytier/
