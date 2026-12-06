@@ -1,6 +1,7 @@
 # Rogsoft EasyTier
 [![license](https://img.shields.io/github/license/Genius-Society/rogsoft_easytier.svg)](./LICENSE)
 [![Auto Release](https://github.com/Genius-Society/rogsoft_easytier/actions/workflows/auto-release.yml/badge.svg?branch=main)](https://github.com/Genius-Society/rogsoft_easytier/actions/workflows/auto-release.yml)
+[![sf](https://img.shields.io/badge/archive-SourceForge-ff6600.svg)](https://sourceforge.net/projects/rogsoft-easytier/files)
 
 适用于 ASUSWRT KoolShare/Softcenter 的 EasyTier 异地组网插件。插件遵循“薄适配”原则：EasyTier 负责配置解析和组网能力，插件只负责 Softcenter 集成、配置事务、服务生命周期和状态展示。
 
