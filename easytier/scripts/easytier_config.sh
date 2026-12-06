@@ -72,9 +72,7 @@ save_config() {
 		return
 	fi
 	if [ "${check_status}" -ne 0 ]; then
-		# EasyTier validates before its logger is initialized, so this
-		# command can fail without writing the parser error to stderr. The normal
-		# path initializes an error-only logger and uses an ephemeral local RPC port.
+		# EasyTier validates before its logger is initialized, so this command can fail without writing the parser error to stderr. The normal path initializes an error-only logger and uses an ephemeral local RPC port.
 		if [ -z "${check_output}" ]; then
 			remaining_seconds=$((check_deadline - $(date +%s)))
 			if [ "${remaining_seconds}" -gt 0 ]; then
@@ -216,8 +214,7 @@ check_update() {
 
 get_update_log() {
 	ensure_runtime_dirs 2>/dev/null
-	# 过滤安装脚本输出的分隔线（====）与 koolshare 完成标记 XU6J03M6，
-	# 不展示在更新日志弹窗中。
+	# 过滤安装脚本输出的分隔线（====）与 koolshare 完成标记 XU6J03M6，不展示在更新日志弹窗中。
 	log_body="$(tail -n 200 "${UPDATE_LOG}" 2>/dev/null | sed -e '/^[[:space:]]*=\{2,\}[[:space:]]*$/d' -e '/XU6J03M6/d')"
 	[ -n "${log_body}" ] || log_body="（更新过程未产生日志输出）"
 	respond "$(write_result success LOG_LOADED 'Update log loaded')
