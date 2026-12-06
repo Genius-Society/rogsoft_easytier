@@ -5,6 +5,8 @@
 
 适用于 ASUSWRT KoolShare/Softcenter 的 EasyTier 异地组网插件。插件遵循“薄适配”原则：EasyTier 负责配置解析和组网能力，插件只负责 Softcenter 集成、配置事务、服务生命周期和状态展示。
 
+![](./easytier/res/icon-easytier.png)
+
 > **NOTE:** 当前版本仅在 HND 平台的 ASUS RT-BE88U / RT-AX86U 上做过充分验证。其他平台和机型虽然提供了构建映射，但安装前请自行确认 CPU 架构并做好配置备份。
 
 ## 功能
