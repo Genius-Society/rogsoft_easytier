@@ -53,6 +53,21 @@ def verify(fpath: str, expected_digest: str) -> None:
     print("SHA256 校验通过")
 
 
+def _progress_hook(block_num: int, block_size: int, total_size: int) -> None:
+    """urlretrieve 的进度回调，绘制命令行进度条。"""
+    downloaded = block_num * block_size
+    if total_size <= 0:
+        return
+
+    percent = min(downloaded * 100.0 / total_size, 100.0)
+    bar_len = 40
+    filled = int(bar_len * percent / 100)
+    bar = "#" * filled + "-" * (bar_len - filled)
+    print(
+        f"\r[{bar}] {percent:5.1f}%  {downloaded}/{total_size} 字节", end="", flush=True
+    )
+
+
 def download(url: str, dld_to: str, digest: str) -> str:
     dld_file = Path(dld_to)
     expected = digest.partition(":")[2]
@@ -62,7 +77,8 @@ def download(url: str, dld_to: str, digest: str) -> str:
 
     print("正在下载 ...")
     dld_file.parent.mkdir(parents=True, exist_ok=True)
-    urllib.request.urlretrieve(url, str(dld_file))
+    urllib.request.urlretrieve(url, str(dld_file), reporthook=_progress_hook)
+    print()  # 结束进度条，换行
     verify(str(dld_file), digest)
     return str(dld_file)
 
