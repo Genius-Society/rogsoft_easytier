@@ -216,9 +216,17 @@ check_update() {
 
 get_update_log() {
 	ensure_runtime_dirs 2>/dev/null
-	# 过滤安装脚本输出的分隔线（====）与 koolshare 完成标记 XU6J03M6，
-	# 并把 curl 进度条的回车刷新（\r）转成换行，使下载进度逐行展示。
-	log_body="$(tail -n 200 "${UPDATE_LOG}" 2>/dev/null | tr '\r' '\n' | sed -e '/^[[:space:]]*=\{2,\}[[:space:]]*$/d' -e '/XU6J03M6/d')"
+	# curl -# 的进度条是定宽 53 列、以 \r 刷新的；当响应长度未知
+	# （chunked，如经代理或 302 跳转时），curl 会画"不定长进度条"，
+	# 由 #、=、-、O 等字符组成且无百分比——这类行没有可读信息，直接丢弃。
+	# 其余处理：\r 转 \n；把 "###..   x.x%" 压缩成 "###.. x.x%"；
+	# 丢弃空白行；过滤安装脚本分隔线（====）与 koolshare 标记 XU6J03M6。
+	log_body="$(tail -n 200 "${UPDATE_LOG}" 2>/dev/null | tr '\r' '\n' | sed \
+		-e '/^[#=Oo|/\\[:space:]-]*$/d' \
+		-e '/^[[:space:]]*$/d' \
+		-e 's/^\(#*\)[[:space:]]*\([0-9.]*%\)[[:space:]]*$/\1 \2/' \
+		-e '/^[[:space:]]*=\{2,\}[[:space:]]*$/d' \
+		-e '/XU6J03M6/d')"
 	[ -n "${log_body}" ] || log_body="（更新过程未产生日志输出）"
 	update_state_value="$(update_state)"
 	update_updated="0"
