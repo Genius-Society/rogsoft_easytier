@@ -13,14 +13,14 @@ PROJECT_NAME = "easytier"
 BIN_DIR = f"./{PROJECT_NAME}/bin"
 
 
-def latest_release():
+def latest_release() -> tuple[str, str, str]:
     """获取 EasyTier 最新正式版及对应 aarch64 发布资产信息。"""
     request = urllib.request.Request(
         f"https://api.github.com/repos/{EASYTIER_REPO}/releases/latest",
         headers={"Accept": "application/vnd.github+json"},
     )
     with urllib.request.urlopen(request) as resp:
-        data = json.load(resp)
+        data: dict = json.load(resp)
 
     ver = data["tag_name"]  # 形如 v2.6.4
     asset_name = f"easytier-linux-{TARGET_ARCH}-{ver}.zip"
