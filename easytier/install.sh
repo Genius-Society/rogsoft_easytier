@@ -20,26 +20,17 @@ fail() {
 
 preflight() {
 	[ -d "${KSROOT}" ] || fail "未检测到 Softcenter"
-	for required_file in bin/easytier-core bin/easytier-cli scripts/easytier_common.sh scripts/easytier_config.sh scripts/easytier_event.sh scripts/easytier_service.sh scripts/easytier_status.sh webs/Module_easytier.asp res/easytier.js res/icon-easytier.png uninstall.sh version; do
+	for required_file in bin/easytier-core bin/easytier-cli scripts/easytier_common.sh scripts/easytier_config.sh scripts/easytier_event.sh scripts/easytier_service.sh scripts/easytier_status.sh webs/Module_easytier.asp res/easytier.js res/icon-easytier.png uninstall.sh; do
 		[ -f "${DIR}/${required_file}" ] || fail "安装包缺少 ${required_file}"
 	done
 	[ -x "${DIR}/bin/easytier-core" ] || fail "easytier-core 不可执行"
 	[ -x "${DIR}/bin/easytier-cli" ] || fail "easytier-cli 不可执行"
-	[ -n "$(metadata_value PLUGIN_VERSION)" ] || fail "插件版本元数据无效"
-	[ -n "$(metadata_value CORE_VERSION)" ] || fail "核心版本元数据无效"
-	[ -n "$(metadata_value CORE_RELEASE_URL)" ] || fail "核心发布地址元数据无效"
-	binary_arch="$(metadata_value ARCH)"
-	machine="$(uname -m)"
-	case "${binary_arch}:${machine}" in
-	aarch64:aarch64 | aarch64:arm64 | arm:arm* | x86_64:x86_64 | mips:mips*) ;;
-	*) fail "安装包架构 ${binary_arch} 与路由器架构 ${machine} 不匹配" ;;
-	esac
 }
 
 install_files() {
 	echo_date "安装插件文件..."
 	mkdir -p "${KSROOT}/bin" "${KSROOT}/scripts" "${KSROOT}/webs" \
-	"${KSROOT}/res" "${KSROOT}/configs" "${KSROOT}/init.d" || fail "无法创建目录"
+		"${KSROOT}/res" "${KSROOT}/configs" "${KSROOT}/init.d" || fail "无法创建目录"
 	cp -f "${DIR}/bin/easytier-core" "${KSROOT}/bin/" || fail "无法安装 easytier-core"
 	cp -f "${DIR}/bin/easytier-cli" "${KSROOT}/bin/" || fail "无法安装 easytier-cli"
 	cp -f "${DIR}/scripts/"*.sh "${KSROOT}/scripts/" || fail "无法安装后端脚本"
@@ -48,7 +39,7 @@ install_files() {
 	cp -f "${DIR}/uninstall.sh" "${KSROOT}/scripts/uninstall_easytier.sh" || fail "无法安装卸载脚本"
 
 	chmod 755 "${KSROOT}/bin/easytier-core" "${KSROOT}/bin/easytier-cli" \
-	"${KSROOT}/scripts/easytier_"*.sh "${KSROOT}/scripts/uninstall_easytier.sh" || fail "无法设置插件文件权限"
+		"${KSROOT}/scripts/easytier_"*.sh "${KSROOT}/scripts/uninstall_easytier.sh" || fail "无法设置插件文件权限"
 	chmod 600 "${KSROOT}/configs/easytier.toml" 2>/dev/null || true
 	ln -sf "${KSROOT}/scripts/easytier_event.sh" "${KSROOT}/init.d/S99easytier.sh" || fail "无法创建开机启动链接"
 }
