@@ -106,7 +106,7 @@
     }
 
     .easytier-actions .button_gen {
-      margin-left: 6px;
+      margin-right: 11px;
     }
 
     .easytier-view-actions {
