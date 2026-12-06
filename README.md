@@ -16,7 +16,7 @@
 - PID 校验、RPC 启动确认、超时停止和并发操作锁
 - 查看本机、Peer、路由和核心日志
 - 响应式 ASUS/Softcenter 原生管理页面
-- 固定版本下载并校验 GitHub Release SHA-256 digest
+- 固定版本下载并校验 GitHub Release MD5 digest
 
 ## 界面预览
 |                                      配置管理                                      |                                      网络状态                                       |                                     运行日志                                     |
@@ -31,11 +31,6 @@
 instance_name = "easytier-client"
 hostname = "default"
 dhcp = true
-listeners = [
-    "tcp://0.0.0.0:11010",
-    "udp://0.0.0.0:11010",
-    "wg://0.0.0.0:11011",
-]
 
 [network_identity]
 network_name = "xxx"
