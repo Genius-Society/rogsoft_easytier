@@ -3,3 +3,4 @@ dist/*
 .test-output/
 *.tar.*
 easytier/bin/*
+*.md5

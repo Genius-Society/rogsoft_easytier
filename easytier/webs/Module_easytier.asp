@@ -310,8 +310,9 @@
                         <div class="easytier-status-item"><span class="easytier-status-label">核心版本</span><a
                             id="easytier-core-version" class="easytier-status-value easytier-version-link"
                             href="https://github.com/EasyTier/EasyTier/releases" target="_blank">-</a></div>
-                        <div class="easytier-status-item" style="align-content: center;"><input class="button_gen"
-                            data-easytier-action="apply" type="button" style="float: right;" value="检查更新">
+                        <div class="easytier-status-item" style="align-content: center;"><input
+                            id="easytier-update-button" class="button_gen" data-easytier-action="apply" type="button"
+                            style="float: right;" value="检查更新">
                         </div>
                       </div>
 
