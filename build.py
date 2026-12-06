@@ -1,34 +1,37 @@
 import os
-import re
 import json
+import shutil
 import hashlib
-import tarfile
+import zipfile
 import subprocess
 import urllib.request
 from pathlib import Path
 
+EASYTIER_REPO = "EasyTier/EasyTier"
+TARGET_ARCH = "aarch64"  # RT-AX86U (BCM4908) 为 aarch64
+PROJECT_NAME = "easytier"
+BIN_DIR = f"./{PROJECT_NAME}/bin"
 
-def latest_release(repo):
-    response = urllib.request.Request(
-        f"https://api.github.com/repos/{repo}/releases/latest"
+
+def latest_release():
+    """获取 EasyTier 最新正式版及对应 aarch64 发布资产信息。"""
+    request = urllib.request.Request(
+        f"https://api.github.com/repos/{EASYTIER_REPO}/releases/latest",
+        headers={"Accept": "application/vnd.github+json"},
     )
-    with urllib.request.urlopen(response) as json_resp:
-        data: dict = json.load(json_resp)
+    with urllib.request.urlopen(request) as resp:
+        data = json.load(resp)
 
-    ver = data["tag_name"]
-    return ver, f"https://github.com/{repo}/releases/download/{ver}"
+    ver = data["tag_name"]  # 形如 v2.6.4
+    asset_name = f"easytier-linux-{TARGET_ARCH}-{ver}.zip"
+    for asset in data.get("assets", []):
+        if asset["name"] == asset_name:
+            return ver, asset["browser_download_url"], asset["digest"]
 
-
-def remote_sha256(ver: str, url: str):
-    txt = urllib.request.urlopen(f"{url}/checksums.txt").read().decode()
-    return re.search(
-        rf"^([a-f0-9]{{64}})\s+cloudreve_{ver}_linux_arm64\.tar\.gz$",
-        txt,
-        re.M,
-    ).group(1)
+    raise RuntimeError(f"未找到发布资产 {asset_name}")
 
 
-def local_sha256(fpath: str):
+def local_sha256(fpath: str) -> str:
     h = hashlib.sha256()
     with Path(fpath).open("rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -37,42 +40,41 @@ def local_sha256(fpath: str):
     return h.hexdigest()
 
 
-def verify(fpath: str, sha256: str):
+def verify(fpath: str, expected_digest: str) -> None:
+    # GitHub API 返回的 digest 形如 "sha256:xxxx"
+    algo, sep, expected = expected_digest.partition(":")
+    if algo != "sha256" or not sep or not expected:
+        raise RuntimeError(f"无法解析资产摘要: {expected_digest!r}")
+
     print("\n校验 SHA256 ...")
-    if local_sha256(fpath) != sha256:
+    if local_sha256(fpath) != expected:
         raise RuntimeError("SHA256 校验失败，文件可能被篡改")
 
     print("SHA256 校验通过")
 
 
-def download(ver: str, url: str, dld_to: str, sha256: str):
+def download(url: str, dld_to: str, digest: str) -> str:
     dld_file = Path(dld_to)
-    if dld_file.exists() and local_sha256(dld_file) == sha256:
+    expected = digest.partition(":")[2]
+    if dld_file.exists() and local_sha256(str(dld_file)) == expected:
         print("本地文件已存在且校验通过，跳过下载")
-        return dld_to
+        return str(dld_file)
 
     print("正在下载 ...")
-    os.makedirs(os.path.dirname(dld_to), exist_ok=True)
-    urllib.request.urlretrieve(
-        f"{url}/cloudreve_{ver}_linux_arm64.tar.gz",
-        dld_file,
-        reporthook=lambda b, bsize, tsize: print(
-            f"\r{b * bsize / 1024 / 1024:.1f} MB / {tsize / 1024 / 1024:.1f} MB",
-            end="",
-            flush=True,
-        ),
-    )
-    verify(dld_to, sha256)
-    return dld_to
+    dld_file.parent.mkdir(parents=True, exist_ok=True)
+    urllib.request.urlretrieve(url, str(dld_file))
+    verify(str(dld_file), digest)
+    return str(dld_file)
 
 
-def extract(fpath: str, extracto: str):
-    extract_dir = Path(extracto)
-    extract_dir.mkdir(exist_ok=True)
-    with tarfile.open(Path(fpath), "r:gz") as tar:
-        tar.extractall(extract_dir)
+def extract(zip_path: str, extract_to: str) -> str:
+    extract_dir = Path(extract_to)
+    extract_dir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path) as zf:
+        zf.extractall(extract_dir)
 
     print(f"解压完成，文件位于 {extract_dir.absolute()}")
+    return str(extract_dir)
 
 
 def rm_cr():
@@ -103,29 +105,41 @@ def pack(module_name: str):
     return f"./{output}"
 
 
-def release(proj_name="cloudreve", repo_name="cloudreve/cloudreve"):
+def release():
     try:
-        ver, url = latest_release(repo_name)
-        sha256 = remote_sha256(ver, url)
-        tar = download(ver, url, f"./__pycache__/{sha256}.tar.gz", sha256)
-        extract(tar, "./__pycache__")
-        os.makedirs(f"./{proj_name}/bin", exist_ok=True)
-        dst = f"./{proj_name}/bin/{proj_name}"
-        dst_path = Path(dst)
-        if dst_path.exists():
-            dst_path.unlink()
+        ver, download_url, digest = latest_release()
+        version = ver[1:] if ver.startswith("v") else ver  # v2.6.4 -> 2.6.4
+        cache_dir = Path("./__pycache__")
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        zip_path = str(cache_dir / f"easytier-linux-{TARGET_ARCH}-{ver}.zip")
+        zip_path = download(download_url, zip_path, digest)
+        extract_dir = extract(zip_path, str(cache_dir))
+        # 压缩包内目录：easytier-linux-aarch64/{easytier-core,easytier-cli}
+        src_root = Path(extract_dir) / f"easytier-linux-{TARGET_ARCH}"
+        bin_dir = Path(BIN_DIR)
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        for name in ("easytier-core", "easytier-cli"):
+            src = src_root / name
+            if not src.is_file():
+                raise FileNotFoundError(f"压缩包中缺少 {name}")
 
-        os.rename(f"./__pycache__/{proj_name}", dst)
-        with open(f"./{proj_name}/version", "w", encoding="utf-8") as f:
-            f.write(ver)
+            dst = bin_dir / name
+            if dst.exists():
+                dst.unlink()
+
+            shutil.copy2(src, dst)
+            os.chmod(dst, 0o755)
+            print(f"已更新 {dst}")
+
+        with open(f"./{PROJECT_NAME}/version", "w", encoding="utf-8") as f:
+            f.write(version)
 
         rm_cr()
-        pack(proj_name)
+        pack(PROJECT_NAME)
 
     except Exception as e:
         print(f"发布出错: {e}")
 
 
 if __name__ == "__main__":
-    rm_cr()
-    pack("easytier")
+    release()
