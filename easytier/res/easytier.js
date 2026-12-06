@@ -5,7 +5,8 @@
     serviceState: "stopped",
     dirty: false,
     loadedConfig: "",
-    statusTimer: null
+    statusTimer: null,
+    reloadOnClose: false
   };
 
   function el(id) { return document.getElementById(id); }
@@ -110,6 +111,12 @@
 
   function closeDialog() {
     el("easytier-modal").className = "easytier-modal";
+    if (state.reloadOnClose) {
+      // 更新重装完成后：先展示最终日志与关闭按钮，
+      // 用户点击关闭按钮后才刷新页面，加载新版前端资源。
+      state.reloadOnClose = false;
+      window.location.reload();
+    }
   }
 
   function stateLabel(value) {
@@ -251,6 +258,7 @@
     // 前端轮询 get_update_log 增量刷新弹窗，直到状态变为 success/failed。
     setBusy(true);
     showDialog("检查更新", "正在检查更新，请稍候...", false);
+    state.reloadOnClose = false;
     api("check_update", {}, function (error, result) {
       if (error) {
         setBusy(false);
@@ -297,14 +305,12 @@
       if (parsed.state === "success") {
         var finalText = updateDialogLog;
         if (parsed.updated === "1") {
-          // 更新重装完成：展示最终日志并自动刷新页面，
-          // 让浏览器加载新版前端资源（easytier.js / Module_easytier.asp）。
-          finalText += "\n\n更新安装完成，页面将自动刷新...";
-          showDialog("检查更新", finalText, true);
-          window.setTimeout(function () { window.location.reload(); }, 2000);
-        } else {
-          showDialog("检查更新", finalText, true);
+          // 更新重装完成：展示最终日志与关闭按钮，
+          // 用户点击关闭按钮后自动刷新页面（见 closeDialog）。
+          finalText += "\n\n更新安装完成，点击关闭按钮后将刷新页面。";
+          state.reloadOnClose = true;
         }
+        showDialog("检查更新", finalText, true);
       } else {
         showDialog("检查更新失败", updateDialogLog || result.meta.MESSAGE);
       }
