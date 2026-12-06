@@ -218,24 +218,84 @@
     });
   }
 
+  var updatePollTimer = null;
+  var updatePollErrors = 0;
+  var updateDialogLog = "";
+
+  function parseUpdateLog(body) {
+    var text = body === undefined || body === null ? "" : String(body);
+    var lines = text.split(/\r?\n/);
+    var stateValue = "failed";
+    var logLines = [];
+    var i;
+    for (i = 0; i < lines.length; i += 1) {
+      var match = lines[i].match(/^STATE=(.*)$/);
+      if (match) stateValue = match[1];
+      else logLines.push(lines[i]);
+    }
+    return { state: stateValue, log: logLines.join("\n") };
+  }
+
+  function stopUpdatePolling() {
+    if (updatePollTimer) {
+      window.clearTimeout(updatePollTimer);
+      updatePollTimer = null;
+    }
+  }
+
   function checkUpdate() {
-    // 与保存配置（applyConfig）相同的单请求模式：后端同步完成检查与更新后
-    // 一次性返回完整日志，这里直接弹窗展示，不依赖轮询与结束标记。
+    // 非阻塞式：后端把"检查+下载+安装"放入独立后台进程并逐行追加日志，
+    // 前端轮询 get_update_log 增量刷新弹窗，直到状态变为 success/failed。
     setBusy(true);
     showDialog("检查更新", "正在检查更新，请稍候...", false);
-    api("check_update", { timeout: 720000 }, function (error, result) {
-      setBusy(false);
+    api("check_update", {}, function (error, result) {
       if (error) {
+        setBusy(false);
         showDialog("检查更新失败", error.message);
         return;
       }
       if (result.meta.RESULT !== "success") {
-        var failureBody = result.body || result.meta.MESSAGE || result.raw;
-        showDialog("检查更新失败", failureBody);
+        setBusy(false);
+        showDialog("检查更新失败", result.body || result.meta.MESSAGE || result.raw);
         return;
       }
-      var successBody = result.body || result.meta.MESSAGE || "完成";
-      showDialog("检查更新", successBody);
+      updateDialogLog = "";
+      updatePollErrors = 0;
+      pollUpdateLog();
+    });
+  }
+
+  function pollUpdateLog() {
+    api("get_update_log", {}, function (error, result) {
+      if (error || result.meta.RESULT !== "success") {
+        updatePollErrors += 1;
+        if (updatePollErrors >= 5) {
+          stopUpdatePolling();
+          setBusy(false);
+          showDialog("检查更新失败", error ? error.message : result.raw);
+          return;
+        }
+        updatePollTimer = window.setTimeout(pollUpdateLog, 2000);
+        return;
+      }
+      updatePollErrors = 0;
+      var parsed = parseUpdateLog(result.body);
+      var logText = parsed.log.replace(/^\s+|\s+$/g, "");
+      if (logText !== updateDialogLog) {
+        updateDialogLog = logText;
+        showDialog("检查更新", updateDialogLog, false);
+      }
+      if (parsed.state === "running") {
+        updatePollTimer = window.setTimeout(pollUpdateLog, 1000);
+        return;
+      }
+      stopUpdatePolling();
+      setBusy(false);
+      if (parsed.state === "success") {
+        showDialog("检查更新", updateDialogLog, true);
+      } else {
+        showDialog("检查更新失败", updateDialogLog || result.meta.MESSAGE);
+      }
       loadStatus();
     });
   }
