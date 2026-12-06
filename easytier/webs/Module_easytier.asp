@@ -286,7 +286,7 @@
                 <tr>
                   <td bgcolor="#4D595D" valign="top">
                     <div>&nbsp;</div>
-                    <div class="formfonttitle">EasyTier - <span></span></div>
+                    <div class="formfonttitle">EasyTier <span id="easytier-plugin-version"></span></div>
                     <div style="float:right;width:15px;height:25px;margin-top:-20px;">
                       <img id="return_btn" alt="" onclick="reload_Soft_Center();" align="right"
                         style="cursor:pointer;position:absolute;margin-left:-30px;margin-top:-25px;" title="返回软件中心"

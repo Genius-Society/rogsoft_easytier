@@ -136,7 +136,7 @@
         el("easytier-pid").textContent = result.meta.PID || "-";
         el("easytier-core-version").textContent = result.meta.CORE_VERSION || "unknown";
         el("easytier-core-version").href = coreReleaseUrl(result.meta.CORE_RELEASE_URL);
-        el("easytier-plugin-version").textContent = result.meta.PLUGIN_VERSION || "unknown";
+        el("easytier-plugin-version").textContent = ("- V" + result.meta.CORE_VERSION) || "";
         el("easytier-service-button").value = current === "stopped" ? "启动" : "关闭";
       }
       window.clearTimeout(state.statusTimer);
