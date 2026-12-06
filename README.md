@@ -1,11 +1,10 @@
 # Rogsoft EasyTier
 [![license](https://img.shields.io/github/license/Genius-Society/rogsoft_easytier.svg)](./LICENSE)
+[![Auto Release](https://github.com/Genius-Society/rogsoft_easytier/actions/workflows/auto-release.yml/badge.svg?branch=main)](https://github.com/Genius-Society/rogsoft_easytier/actions/workflows/auto-release.yml)
 
 适用于 ASUSWRT KoolShare/Softcenter 的 EasyTier 异地组网插件。插件遵循“薄适配”原则：EasyTier 负责配置解析和组网能力，插件只负责 Softcenter 集成、配置事务、服务生命周期和状态展示。
 
-> **NOTE:** 2.0 版本相比旧版本的配置存储、后端接口和管理页面均有较大调整。建议先备份 `/koolshare/configs/easytier.toml`，在软件中心卸载旧版本后再安装 2.0 版本。2.0 版本的普通卸载会保留该配置文件。
-
-> **NOTE:** 当前版本仅在 HND 平台的 ASUS RT-BE88U 上做过充分验证。其他平台和机型虽然提供了构建映射，但安装前请自行确认 CPU 架构并做好配置备份。
+> **NOTE:** 当前版本仅在 HND 平台的 ASUS RT-BE88U / RT-AX86U 上做过充分验证。其他平台和机型虽然提供了构建映射，但安装前请自行确认 CPU 架构并做好配置备份。
 
 ## 功能
 - 使用 EasyTier 原生 TOML 配置
@@ -107,6 +106,10 @@ python build.py
 - 单文件约 1 MiB，并保留一个`.1` 的归档； 可在日志页面手动清理；
 
 普通卸载保留用户配置。仅显式执行卸载脚本的 `purge` 模式时删除配置。
+
+## 致谢
+ - <https://github.com/EasyTier/EasyTier>
+ - <https://github.com/drafens/koolshare-easytier>
 
 ## 许可证
 插件采用 [LGPL-3.0](./LICENSE)。EasyTier 核心由 [EasyTier](https://github.com/EasyTier/EasyTier) 项目提供并遵循其许可证。
