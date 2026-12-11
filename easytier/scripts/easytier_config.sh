@@ -116,6 +116,10 @@ start_action() {
 
 ${message}"
 	fi
+	local ET_IP=$(/koolshare/bin/easytier-cli node | awk -F'|' '$2 ~ /^[[:space:]]*Virtual IP[[:space:]]*$/ { gsub(/^[[:space:]]+|[[:space:]]+$/, "", $3); sub(/\/[0-9]+$/, "", $3); print $3; exit }')
+	local LAN_IP=$(nvram get lan_ipaddr)
+	iptables -t nat -A PREROUTING -d ${ET_IP} -j DNAT --to-destination ${LAN_IP} -m comment --comment "easy
+tier_rule"
 }
 
 stop_action() {
