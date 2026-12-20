@@ -1,7 +1,9 @@
 import os
 import json
+import gzip
 import shutil
 import hashlib
+import tarfile
 import zipfile
 import argparse
 import subprocess
@@ -114,18 +116,27 @@ def rm_cr():
 def pack(module_name: str):
     print("打包中...")
     output = f"{module_name}.tar.gz"
-    if "nt" == os.name:
-        intermediate = f"{module_name}.tar"
-        subprocess.run(["7z", "a", "-ttar", intermediate, module_name], check=True)
-        if os.path.exists(intermediate):
-            os.remove(intermediate)
-        else:
-            raise FileNotFoundError(f"生成中间产物 {intermediate} 出错!")
-
-        subprocess.run(["7z", "a", "-tgzip", output, intermediate], check=True)
-
-    else:
-        subprocess.run(["tar", "-czf", output, module_name], check=True)
+    root = Path(module_name)
+    paths = sorted((root, *root.rglob("*")), key=lambda path: path.as_posix())
+    with open(output, "wb") as output_file:
+        with gzip.GzipFile(
+            filename="", mode="wb", fileobj=output_file, mtime=0
+        ) as gzip_file:
+            with tarfile.open(
+                fileobj=gzip_file, mode="w", format=tarfile.GNU_FORMAT
+            ) as archive:
+                for path in paths:
+                    info = archive.gettarinfo(str(path), arcname=path.as_posix())
+                    info.mtime = 0
+                    info.uid = 0
+                    info.gid = 0
+                    info.uname = ""
+                    info.gname = ""
+                    if info.isfile():
+                        with path.open("rb") as file:
+                            archive.addfile(info, file)
+                    else:
+                        archive.addfile(info)
 
     print(f"打包完成, 输出 {output}")
 
