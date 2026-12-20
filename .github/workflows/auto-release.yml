@@ -96,7 +96,7 @@ jobs:
           steps.release_check.outputs.needed == 'true'
         uses: worm-holes/release-to-gh@main
         with:
-          version: v${{ steps.version.outputs.value }}
+          version: ${{ steps.version.outputs.value }}
           token: ${{ github.token }}
           name: easytier
 
