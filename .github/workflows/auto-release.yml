@@ -28,9 +28,11 @@ jobs:
           fetch-depth: 0
 
       - name: Build plugin package
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           rm -f easytier.tar.gz
-          python ./build.py
+          python ./build.py --gh-token "$GH_TOKEN"
           test -f easytier.tar.gz
 
       - name: Get plugin version

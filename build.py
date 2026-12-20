@@ -3,6 +3,7 @@ import json
 import shutil
 import hashlib
 import zipfile
+import argparse
 import subprocess
 import urllib.request
 from pathlib import Path
@@ -13,11 +14,15 @@ PROJECT_NAME = "easytier"
 BIN_DIR = f"./{PROJECT_NAME}/bin"
 
 
-def latest_release() -> tuple[str, str, str]:
+def latest_release(gh_token: str | None = None) -> tuple[str, str, str]:
     """获取 EasyTier 最新正式版及对应 aarch64 发布资产信息。"""
+    headers = {"Accept": "application/vnd.github+json"}
+    if gh_token:
+        headers["Authorization"] = f"Bearer {gh_token}"
+
     request = urllib.request.Request(
         f"https://api.github.com/repos/{EASYTIER_REPO}/releases/latest",
-        headers={"Accept": "application/vnd.github+json"},
+        headers=headers,
     )
     with urllib.request.urlopen(request) as resp:
         data: dict = json.load(resp)
@@ -134,9 +139,9 @@ def pack(module_name: str):
     return f"./{output}"
 
 
-def release():
+def release(gh_token: str | None = None):
     try:
-        ver, download_url, digest = latest_release()
+        ver, download_url, digest = latest_release(gh_token)
         version = ver[1:] if ver.startswith("v") else ver  # v2.6.4 -> 2.6.4
         cache_dir = Path("./__pycache__")
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -171,4 +176,13 @@ def release():
 
 
 if __name__ == "__main__":
-    release()
+    parser = argparse.ArgumentParser(description="Build the EasyTier plugin package")
+    parser.add_argument(
+        "--gh-token",
+        "--gh_token",
+        dest="gh_token",
+        default=None,
+        help="Optional GitHub token for authenticated API requests",
+    )
+    args = parser.parse_args()
+    release(args.gh_token)
