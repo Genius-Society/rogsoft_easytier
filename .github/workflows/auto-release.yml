@@ -92,7 +92,7 @@ jobs:
 
       - name: Publish to GitHub Release
         if: steps.release_check.outputs.needed == 'true'
-        uses: worm-holes/release-to-gh@main
+        uses: worm-holes/publish-to-gh-action@main
         with:
           version: ${{ steps.version.outputs.value }}
           token: ${{ github.token }}
@@ -100,7 +100,7 @@ jobs:
 
       - name: Publish to SourceForge
         if: false # steps.release_check.outputs.needed == 'true'
-        uses: worm-holes/release-to-sf@main
+        uses: worm-holes/publish-to-sf-action@main
         with:
           version: ${{ steps.version.outputs.value }}
           sf_owner: genius-society
