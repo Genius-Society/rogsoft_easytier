@@ -44,7 +44,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           current_md5=$(md5sum easytier.tar.gz | awk '{print $1}')
-          encoded_version=$(jq -rn --arg version "$VERSION" '$version | @uri')
+          release_tag="v$VERSION"
+          encoded_tag=$(jq -rn --arg tag "$release_tag" '$tag | @uri')
           response_file=$(mktemp)
           trap 'rm -f "$response_file"' EXIT
 
@@ -53,7 +54,7 @@ jobs:
             --write-out '%{http_code}' \
             --header "Authorization: Bearer $GH_TOKEN" \
             --header "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$encoded_version")
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$encoded_tag")
 
           case "$status" in
             200)
@@ -93,9 +94,16 @@ jobs:
           steps.release_check.outputs.needed == 'true'
         uses: worm-holes/release-to-gh@main
         with:
-          version: ${{ steps.version.outputs.value }}
+          version: v${{ steps.version.outputs.value }}
           token: ${{ github.token }}
           name: easytier
+
+      - name: Set GitHub Release title
+        if: steps.release_check.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: gh release edit "v$VERSION" --title "v$VERSION"
 
       - name: Publish to SourceForge
         if: >-
