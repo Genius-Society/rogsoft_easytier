@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 
 EASYTIER_REPO = "EasyTier/EasyTier"
-TARGET_ARCH = "aarch64"  # RT-AX86U (BCM4908) 为 aarch64
+TARGET_ARCH = "aarch64"
 PROJECT_NAME = "easytier"
 BIN_DIR = f"./{PROJECT_NAME}/bin"
 
@@ -99,7 +99,7 @@ def extract(zip_path: str, extract_to: str) -> str:
 
 
 def rm_cr():
-    if os.name == "nt":
+    if "nt" == os.name:
         print("CRLF 转 LF")
         subprocess.run(
             [
@@ -114,32 +114,21 @@ def rm_cr():
 def pack(module_name: str):
     print("打包中...")
     output = f"{module_name}.tar.gz"
-    intermediate = f"{module_name}.tar"
-    subprocess.run(["7z", "a", "-ttar", intermediate, module_name], check=True)
-    subprocess.run(["7z", "a", "-tgzip", output, intermediate], check=True)
-    if os.path.exists(intermediate):
-        os.remove(intermediate)
+    if "nt" == os.name:
+        intermediate = f"{module_name}.tar"
+        subprocess.run(["7z", "a", "-ttar", intermediate, module_name], check=True)
+        subprocess.run(["7z", "a", "-tgzip", output, intermediate], check=True)
+        if os.path.exists(intermediate):
+            os.remove(intermediate)
+        else:
+            raise FileNotFoundError(f"生成中间产物 {intermediate} 出错!")
     else:
-        raise FileNotFoundError(f"生成中间产物 {intermediate} 出错!")
-
-    md5_hex = hashlib.md5()
-    with Path(output).open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            md5_hex.update(chunk)
-    md5_text = md5_hex.hexdigest()
-    with open(f"./{module_name}.md5", "w", encoding="utf-8") as f:
-        f.write(md5_text + "\n")
+        subprocess.run(["tar", "-czf", output, module_name], check=True)
 
     print(f"打包完成, 输出 {output}")
-    print(f"发布包 MD5: {md5_text}")
-    print("发布 Release 时请把该 MD5 写入 Release 描述中（32 位十六进制字符串），")
-    print(
-        "插件网页端“检查更新”以该 MD5 为唯一更新判据，并在下载后用其校验安装包完整性。"
-    )
-    return f"./{output}"
 
 
-def release(gh_token: str | None = None):
+def build(gh_token: str | None = None):
     try:
         ver, download_url, digest = latest_release(gh_token)
         version = ver[1:] if ver.startswith("v") else ver  # v2.6.4 -> 2.6.4
@@ -185,4 +174,4 @@ if __name__ == "__main__":
         help="Optional GitHub token for authenticated API requests",
     )
     args = parser.parse_args()
-    release(args.gh_token)
+    build(args.gh_token)
