@@ -106,8 +106,7 @@ jobs:
         run: gh release edit "v$VERSION" --title "v$VERSION"
 
       - name: Publish to SourceForge
-        if: >-
-          steps.release_check.outputs.needed == 'true'
+        if: false # 临时跳过 SourceForge 发布，保留配置以便后续恢复
         uses: worm-holes/release-to-sf@main
         with:
           version: ${{ steps.version.outputs.value }}
