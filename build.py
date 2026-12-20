@@ -117,11 +117,13 @@ def pack(module_name: str):
     if "nt" == os.name:
         intermediate = f"{module_name}.tar"
         subprocess.run(["7z", "a", "-ttar", intermediate, module_name], check=True)
-        subprocess.run(["7z", "a", "-tgzip", output, intermediate], check=True)
         if os.path.exists(intermediate):
             os.remove(intermediate)
         else:
             raise FileNotFoundError(f"生成中间产物 {intermediate} 出错!")
+
+        subprocess.run(["7z", "a", "-tgzip", output, intermediate], check=True)
+
     else:
         subprocess.run(["tar", "-czf", output, module_name], check=True)
 
