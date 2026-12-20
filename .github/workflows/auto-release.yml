@@ -58,8 +58,6 @@ jobs:
           case "$status" in
             200)
               previous_md5=$(jq -r '.body // ""' "$response_file" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
-              echo ${previous_md5}
-              echo ${current_md5}
               if [ "$previous_md5" = "$current_md5" ]; then
                 needed=false
                 echo "Package MD5 is unchanged for $VERSION; skipping duplicate publishing."
