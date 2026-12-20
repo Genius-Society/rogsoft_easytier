@@ -136,7 +136,7 @@ def build(gh_token: str | None = None):
         version = ver[1:] if ver.startswith("v") else ver  # v2.6.4 -> 2.6.4
         cache_dir = Path("./__pycache__")
         cache_dir.mkdir(parents=True, exist_ok=True)
-        zip_path = str(cache_dir / f"easytier-linux-{TARGET_ARCH}-{ver}.zip")
+        zip_path = str(cache_dir / f"easytier-linux-{TARGET_ARCH}-v{ver}.zip")
         zip_path = download(download_url, zip_path, digest)
         extract_dir = extract(zip_path, str(cache_dir))
         # 压缩包内目录：easytier-linux-aarch64/{easytier-core,easytier-cli}
@@ -163,7 +163,7 @@ def build(gh_token: str | None = None):
         pack(PROJECT_NAME)
 
     except Exception as e:
-        print(f"发布出错: {e}")
+        print(f"组建出错: {e}")
 
 
 if __name__ == "__main__":
