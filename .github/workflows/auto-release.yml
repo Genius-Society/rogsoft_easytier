@@ -50,7 +50,6 @@ jobs:
           encoded_tag=$(jq -rn --arg tag "$release_tag" '$tag | @uri')
           response_file=$(mktemp)
           trap 'rm -f "$response_file"' EXIT
-
           status=$(curl --silent --show-error \
             --output "$response_file" \
             --write-out '%{http_code}' \
@@ -79,10 +78,10 @@ jobs:
               exit 1
               ;;
           esac
-
           echo "needed=$needed" >> "$GITHUB_OUTPUT"
 
       - name: Sync to Gitee
+        if: github.event_name == 'schedule'
         uses: worm-holes/sync-to-gitee-action@main
         with:
           gitee_repository: https://gitee.com/Genius-Society/rogsoft_easytier.git
@@ -92,8 +91,7 @@ jobs:
           commit_message: "Sync from GitHub: ${{ steps.version.outputs.value }}"
 
       - name: Publish to GitHub Release
-        if: >-
-          steps.release_check.outputs.needed == 'true'
+        if: steps.release_check.outputs.needed == 'true'
         uses: worm-holes/release-to-gh@main
         with:
           version: ${{ steps.version.outputs.value }}
@@ -101,7 +99,7 @@ jobs:
           name: easytier
 
       - name: Publish to SourceForge
-        if: false # 临时跳过 SourceForge 发布，保留配置以便后续恢复
+        if: false # steps.release_check.outputs.needed == 'true'
         uses: worm-holes/release-to-sf@main
         with:
           version: ${{ steps.version.outputs.value }}
