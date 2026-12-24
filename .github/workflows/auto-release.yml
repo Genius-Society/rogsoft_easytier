@@ -97,13 +97,13 @@ jobs:
           name: easytier
 
       - name: Publish to SourceForge
-        if: steps.release_check.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
+        if: steps.release_check.outputs.needed == 'true'
         uses: worm-holes/publish-to-sf-action@main
         with:
           version: ${{ steps.version.outputs.value }}
           owner: genius-society
           repo: rogsoft-easytier
-          apikey: ${{ secrets.SF_KEY }}
+          key: ${{ secrets.SF_KEY }}
           package: easytier.tar.gz
           run_build: "false"
 
