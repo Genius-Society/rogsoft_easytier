@@ -97,7 +97,7 @@ jobs:
           name: easytier
 
       - name: Publish to SourceForge
-        if: steps.release_check.outputs.needed == 'true'
+        if: steps.release_check.outputs.needed == 'true' || github.event_name == 'workflow_dispatch'
         uses: worm-holes/publish-to-sf-action@main
         with:
           version: ${{ steps.version.outputs.value }}
