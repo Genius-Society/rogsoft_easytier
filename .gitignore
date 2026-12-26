@@ -4,3 +4,4 @@ dist/*
 *.tar.*
 easytier/bin/*
 *.md5
+test.*
